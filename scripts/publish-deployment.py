@@ -13,6 +13,10 @@ a = p.parse_args()
 output = a.output.resolve(); output.mkdir(parents=True, exist_ok=True)
 assert a.sqlite.is_file()
 os.chdir(root)
+runtime_version = subprocess.check_output([a.dotnet, 'msbuild', 'src/PureDb/PureDb.csproj', '-nologo',
+                                           '-getProperty:BundledNETCoreAppPackageVersion'], text=True).strip()
+if not re.fullmatch(r'\d+\.\d+\.\d+', runtime_version):
+    raise RuntimeError('Cannot determine the runtime patch from the selected .NET SDK')
 if os.name == 'nt':
     import ctypes
     ctypes.windll.kernel32.SetErrorMode(0x8003)
@@ -32,7 +36,7 @@ def run(command, log):
 
 def publish(project, target, mode):
     args = [a.dotnet, 'publish', root / project, '-c', 'Release', '-r', a.rid, '-o', target,
-            '-p:UseAppHost=true', '-p:RuntimeFrameworkVersion=10.0.13', '-p:PublishSingleFile=false',
+            '-p:UseAppHost=true', '-p:RuntimeFrameworkVersion=' + runtime_version, '-p:PublishSingleFile=false',
             '-p:PublishAot=' + str(mode == 'aot').lower(), '--self-contained', str(mode != 'framework').lower()]
     if mode == 'aot':
         args += ['-p:IlcOptimizationPreference=Speed', '-p:StripSymbols=true', '-p:TrimmerSingleWarn=false']
@@ -82,7 +86,7 @@ for name in ['PureDb.AotTests', 'PureDb.SqlCompatibilityTests']:
         validated_queries = int(match.group(1))
 
 manifest = {'RID': a.rid, 'Host': platform.platform(), 'Version': ET.parse(root/'Directory.Build.props').findtext('.//Version'), 'SDK': subprocess.check_output([a.dotnet, '--version'], text=True).strip(),
-            'RuntimeVersion': '10.0.13', 'Variants': variants,
+            'RuntimeVersion': runtime_version, 'Variants': variants,
             'AotFeatureGroups': 7, 'AotDifferentialQueries': validated_queries, 'AotWarnings': 0, 'ValidationOnly': a.validate_only}
 (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 (output / 'PUBLISH_COMPLETE').write_text('Validated AOT binaries and separate engine deployment closures\n')

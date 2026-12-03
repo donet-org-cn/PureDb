@@ -5,7 +5,7 @@ p=argparse.ArgumentParser();p.add_argument('--rid',required=True);a=p.parse_args
 version=ET.parse(root/'Directory.Build.props').findtext('.//Version')
 folder=root/'artifacts'/('package-aot-'+uuid.uuid4().hex);folder.mkdir()
 project=folder/'PackagedAot.csproj'
-project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PublishAot>true</PublishAot><IsAotCompatible>true</IsAotCompatible><RuntimeFrameworkVersion>10.0.13</RuntimeFrameworkVersion></PropertyGroup><ItemGroup>'+''.join('<PackageReference Include="'+name+'" Version="'+version+'" />' for name in ['PureDb','PureDb.SqliteCompatibility'])+'<Compile Include="'+str(root/'tests/PureDb.AotTests/Program.cs')+'" /></ItemGroup></Project>',encoding='utf-8')
+project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PublishAot>true</PublishAot><IsAotCompatible>true</IsAotCompatible></PropertyGroup><ItemGroup>'+''.join('<PackageReference Include="'+name+'" Version="'+version+'" />' for name in ['PureDb','PureDb.SqliteCompatibility'])+'<Compile Include="'+str(root/'tests/PureDb.AotTests/Program.cs')+'" /></ItemGroup></Project>',encoding='utf-8')
 config=folder/'NuGet.Config'
 settings=ET.Element('configuration');sources=ET.SubElement(settings,'packageSources');ET.SubElement(sources,'clear')
 ET.SubElement(sources,'add',key='local',value=str(root/'artifacts/packages'))

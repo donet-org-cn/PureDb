@@ -41,12 +41,12 @@ def write(path, data):
 def source_hash(tagged=False):
     if tagged and subprocess.run(["git", "rev-parse", "--verify", "--quiet", "refs/tags/v1.0.0"], cwd=root,
                                  stdout=subprocess.DEVNULL).returncode == 0:
-        tree = subprocess.check_output(["git", "archive", "--format=zip", "refs/tags/v1.0.0", "--", "src", "Directory.Build.props"], cwd=root)
+        tree = subprocess.check_output(["git", "archive", "--format=zip", "refs/tags/v1.0.0", "--", "src", "Directory.Build.props", "global.json"], cwd=root)
         with zipfile.ZipFile(io.BytesIO(tree)) as source:
-            contents = {n: source.read(n) for n in source.namelist() if n.endswith((".cs", ".csproj")) or n == "Directory.Build.props"}
+            contents = {n: source.read(n) for n in source.namelist() if n.endswith((".cs", ".csproj")) or n in ("Directory.Build.props", "global.json")}
     else:
         files = [p for p in (root / "src").rglob("*") if p.suffix in (".cs", ".csproj") and not {"bin", "obj"}.intersection(p.parts)]
-        contents = {p.relative_to(root).as_posix(): p.read_bytes() for p in files + [root / "Directory.Build.props"]}
+        contents = {p.relative_to(root).as_posix(): p.read_bytes() for p in files + [root / "Directory.Build.props", root / "global.json"]}
     digest = hashlib.sha256()
     for name, raw in sorted(contents.items()):
         content = raw.decode("utf-8-sig").replace("\r\n", "\n").encode("utf-8")
@@ -63,7 +63,7 @@ def collect(work, platform):
                 "Baseline": env["BeforeCommit"], "Harness": env["IdenticalHarnessSHA256"], "RoundOrder": env["RoundOrder"],
                 "Encryption": read(work / "encryption.json"), "Stages": {}}
     if (root / ".git").exists():
-        evidence["ProductCommit"] = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", "src", "Directory.Build.props"], cwd=root, text=True).strip()
+        evidence["ProductCommit"] = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", "src", "Directory.Build.props", "global.json"], cwd=root, text=True).strip()
     elif (root / "validation-inputs.json").is_file():
         evidence["ProductCommit"] = read(root / "validation-inputs.json")["ProductCommit"]
     file_pair = work / "file-pair"
@@ -159,6 +159,7 @@ def verify(data, platform, tagged=False):
     assert checks["SQLiteCases"]["Total"] == checks["SQLiteCases"]["Passed"] == 175 and checks["FileCases"]["Total"] == checks["FileCases"]["Passed"] == 66
     assert all(c["Passed"] for report in (checks["SQLiteCases"], checks["FileCases"]) for c in report["Cases"])
     assert not checks["AotDynamicCode"] and checks["Aot"]["Version"] == "1.0.0" and checks["Aot"]["AotDifferentialQueries"] >= 298 and checks["Aot"]["AotWarnings"] == 0
+    assert tuple(map(int, checks["Aot"]["RuntimeVersion"].split("."))) >= (10, 0, 14), "NativeAOT predates the fix for GHSA-p3jp-9v83-76w9"
     if "LegacyCompatibility" in checks:
         old = checks["LegacyCompatibility"]
         assert old["CoreSHA256"] == crypto["CoreSHA256"] and old["IntegrityCheck"] == "ok" and old["IncrementalUpdatedRows"] == 1000
@@ -217,7 +218,8 @@ def render(evidence):
             if key == "linux" and cross.is_file():
                 metadata = read(cross)
                 assert metadata["RuntimeTarget"].endswith("/linux-arm64") and metadata["ElfMachine"] == 183 and not metadata["NativeExecution"]
-                paragraphs.append("已在 Windows 上交叉发布包含 .NET 10.0.13 的自包含功能测试程序，检查了 ELF64、AArch64 架构和运行时依赖。该平台的原机功能验证与性能数字仍待取得。[交叉编译记录](../benchmarks/results/stable/1.0.0/arm64-cross-build.json)")
+                runtime = next(f["version"] for f in metadata["Frameworks"] if f["name"] == "Microsoft.NETCore.App")
+                paragraphs.append(f"已在 Windows 上交叉发布包含 .NET {runtime} 的自包含功能测试程序，检查了 ELF64、AArch64 架构和运行时依赖。该平台的原机功能验证与性能数字仍待取得。[交叉编译记录](../benchmarks/results/stable/1.0.0/arm64-cross-build.json)")
             else:
                 paragraphs.append("尚未取得这个平台上 1.0.0 的完整实测结果。")
             continue
@@ -265,6 +267,7 @@ def render(evidence):
         paragraphs.append(table(["加密负载（ms）","明文","密文","明文主文件 MiB","密文主文件 MiB"], [[n, *[number(median(s[field]/unit for s in crypto if s["Encrypted"] == enc and s["Name"] == n)) for field,unit in [("Milliseconds",1),("MainFileBytes",1048576)] for enc in (False,True)]] for n in ["insert_8192_buffered","reopen_8192","read_8192","backup_8192"]]))
         paragraphs.append("两条写入路径的缓冲方式不同，备份还包含一次真实刷盘。表中耗时描述这套数据库 API 的整体成本。重开密文库需要认证日志并重建索引。")
         checks = data["Validation"]
+        paragraphs.append(f'NativeAOT 使用 .NET SDK {checks["Aot"]["SDK"]} 与运行时 {checks["Aot"]["RuntimeVersion"]}，构建记录中的 IL 裁剪和 AOT 警告数为 {checks["Aot"]["AotWarnings"]}。')
         paragraphs.append(f'兼容性实测通过 {checks["SQLiteCases"]["Passed"]} 个固定 SQL 用例、{checks["FileCases"]["Passed"]} 个文件互操作用例、134 条 SQL/JSON/JOIN 差分和 160 条排序差分。原生普通文件与基线双向读写，每方向 20,000 条 KV、2,000 行 SQL。随机变更 {checks["Soak"]["Operations"]:,} 次，实际 NativeAOT 程序在动态代码关闭时通过 7 组功能和 {checks["Aot"]["AotDifferentialQueries"]} 条扩展差分。')
         if "LegacyCompatibility" in checks:
             old = checks["LegacyCompatibility"]

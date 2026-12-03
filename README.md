@@ -281,7 +281,7 @@ ADO.NET 提供 Connection、Command、Parameter、DataReader、DbTransaction 和
 
 ## 构建、验证与复现
 
-需要 .NET SDK `10.0.402`。核心无第三方包，`NuGet.Config` 可离线恢复。SQLite 原生库仅用于测试和对比，不进入发布包。
+构建使用 .NET SDK `10.0.404`。NativeAOT 测试使用该 SDK 随附的运行时与编译器版本。SQLite 原生库仅用于测试和对比，两个发布包均为纯托管库。
 
 ```bash
 dotnet build PureDb.slnx -c Release
