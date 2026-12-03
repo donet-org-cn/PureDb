@@ -623,6 +623,23 @@ internal static class SqlCodec
         return bytes;
     }
 
+    /// <summary>验证整行并读取一列，供单列投影和整数范围索引共用。</summary>
+    /// <param name="bytes">完整的编码行。</param>
+    /// <param name="columns">模式声明的列数。</param>
+    /// <param name="column">需要物化的列序号。</param>
+    /// <returns>指定列的独立 SQL 值，空值返回 null。</returns>
+    internal static object? DecodeColumn(ReadOnlySpan<byte> bytes, int columns, int column)
+    {
+        var reader = new RowReader(bytes);
+        for (int i = 0; i < column; i++)
+            reader.Read(false);
+        object? value = reader.Read(true);
+        for (int i = column + 1; i < columns; i++)
+            reader.Read(false);
+        reader.Finish();
+        return value;
+    }
+
     /// <summary>扫描编码行并只物化请求列，重复 BLOB 投影分别复制以隔离结果。</summary>
     /// <param name = "bytes">待校验或解码的只读编码字节。</param>
     /// <param name = "columns">行编码中预期存在的列数量。</param>
@@ -630,6 +647,8 @@ internal static class SqlCodec
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>
     public static object?[] DecodeProjection(ReadOnlySpan<byte> bytes, int columns, int[] projection)
     {
+        if (projection.Length == 1)
+            return [DecodeColumn(bytes, columns, projection[0])];
         if (projection.Length == columns)
         {
             int ordinal = 0;
@@ -642,12 +661,15 @@ internal static class SqlCodec
         var reader = new RowReader(bytes);
         for (int column = 0; column < columns; column++)
         {
-            bool needed = Array.IndexOf(projection, column) >= 0;
-            var value = reader.Read(needed);
-            if (needed)
-                for (int i = 0; i < projection.Length; i++)
+            int first = Array.IndexOf(projection, column);
+            var value = reader.Read(first >= 0);
+            if (first >= 0)
+            {
+                row[first] = value;
+                for (int i = first + 1; i < projection.Length; i++)
                     if (projection[i] == column)
-                        row[i] = value is byte[] blob && Array.IndexOf(projection, column) < i ? blob.ToArray() : value;
+                        row[i] = value is byte[] blob ? blob.ToArray() : value;
+            }
         }
 
         reader.Finish();

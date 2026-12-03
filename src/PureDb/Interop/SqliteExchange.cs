@@ -210,10 +210,7 @@ public sealed partial class SqlDatabase
                     foreach (var record in reader.Table((long)table.Schema[3]!))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var row = record.Values;
-                        if (row.Length != table.Create.Columns.Count)
-                            throw new NotSupportedException("Rows with omitted/default columns require explicit migration.");
-                        row[primary] ??= record.Id;
+                        var row = SqliteSchema.TableValues(record, table.Create.Columns, primary);
                         var parameters = row.Select((v, i) => new KeyValuePair<string, object?>("p" + i, v)).ToDictionary();
                         long size = row.Sum(v => v is byte[] b ? b.LongLength : v is string s ? Encoding.UTF8.GetByteCount(s) : 8) + row.Length * 16 + 24;
                         long budget = (options?.Storage.MaxTransactionBytes ?? 64 * 1024 * 1024) / 2;

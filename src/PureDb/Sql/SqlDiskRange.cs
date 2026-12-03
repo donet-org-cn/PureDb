@@ -31,7 +31,7 @@ public sealed partial class SqlDatabase
                     token.ThrowIfCancellationRequested();
                     if (table.Columns[column].Type != "INTEGER")
                         continue;
-                    DiskRange(snapshot, table, new(true, column, ">=", Expr.Literal(0L), null, [], [], Expr.Literal(0L), null, false), 0L, null, 0, 0);
+                    DiskRange(snapshot, table, new(true, column, ">=", Expr.Literal(0L), null, [], [], Expr.Literal(0L), null, false), 0L, null, 0, 0, checkpoint: true);
                 }
             }
 
@@ -39,7 +39,7 @@ public sealed partial class SqlDatabase
         });
     }
 
-    private readonly Dictionary<(int Table, int Column), (int Generation, long Length, DiskIndex? Index)> _diskRanges = [];
+    private readonly Dictionary<(int Table, int Column), (int Generation, long Length, long TableVersion, long SchemaVersion, DiskIndex? Index)> _diskRanges = [];
     /// <summary>在表尚未解码时使用有效的持久化范围索引，直接定位并投影所需记录。</summary>
     /// <param name="snapshot">在当前存储保护期内有效的已提交快照。</param>
     /// <param name="table">当前操作的不可变表模式。</param>
@@ -48,8 +48,9 @@ public sealed partial class SqlDatabase
     /// <param name="high">待计算或转换的 SQL 标量；SQL NULL 使用 null。</param>
     /// <param name="skip">跳过的匹配行数量。</param>
     /// <param name="take">最多返回的匹配行数量。</param>
+    /// <param name="checkpoint">是否需要为当前完整日志长度发布可供重开使用的索引。</param>
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>
-    internal object?[][]? DiskRange(ISqlSnapshot snapshot, SqlTable table, SqlRangePlan plan, object? low, object? high, int skip, int take)
+    internal object?[][]? DiskRange(ISqlSnapshot snapshot, SqlTable table, SqlRangePlan plan, object? low, object? high, int skip, int take, bool checkpoint = false)
     {
         // 可空列、文本、REAL 和表达式索引继续使用通用查询路径。
         if (!snapshot.HasPersistentIndexes || table.Columns[plan.Column].Type != "INTEGER")
@@ -58,10 +59,16 @@ public sealed partial class SqlDatabase
             return PrimaryDiskRange(snapshot, table, plan, low, high, skip, take);
         lock (_cacheGate)
         {
+            if (!checkpoint && _tables.TryGetValue(table.Id, out var warm) && warm.Version == snapshot.KeyVersion(table.Id) && warm.SchemaVersion == snapshot.KeyVersion(-1))
+                return null;
             var key = (table.Id, plan.Column);
-            bool fresh = !_diskRanges.TryGetValue(key, out var cached) || cached.Generation != snapshot.Generation || cached.Length != snapshot.Length;
-            if (fresh)
+            // 同一代日志只追加。其他表的写入不会移动本表记录，已打开的索引可继续读取。
+            // 对外发布的检查点仍绑定完整日志长度，跨连接重开仍执行原有代次、长度和时间校验。
+            bool rebuild = !_diskRanges.TryGetValue(key, out var cached) || cached.Generation != snapshot.Generation ||
+                cached.Length != snapshot.Length && (checkpoint || cached.TableVersion != snapshot.KeyVersion(table.Id) || cached.SchemaVersion != snapshot.KeyVersion(-1));
+            if (rebuild)
             {
+                _diskRanges.Remove(key);
                 cached.Index?.Dispose();
                 string path = snapshot.Path + $".sidx-{table.Id}-{plan.Column}";
                 var index = DiskIndex.Open(path, snapshot.Generation, snapshot.Length, snapshot.SourceTime);
@@ -75,22 +82,17 @@ public sealed partial class SqlDatabase
                 {
                     var entries = new DiskIndex.Item[snapshot.CountKey(table.Id)];
                     int at = 0;
-                    bool supported = true;
-                    int[] projection = [plan.Column];
-                    foreach (var item in snapshot.TableEntries(table.Id))
+                    bool supported = snapshot.VisitTableValues(table.Id, (item, bytes) =>
                     {
-                        object? value = SqlCodec.DecodeProjection(snapshot.IndexValue(item), table.Columns.Count, projection)[0];
+                        object? value = SqlCodec.DecodeColumn(bytes, table.Columns.Count, plan.Column);
                         if (value is not long number)
-                        {
-                            supported = false;
-                            break;
-                        }
-
+                            return false;
                         entries[at++] = item with
                         {
                             Key = number
                         };
-                    }
+                        return true;
+                    });
 
                     if (supported)
                     {
@@ -109,13 +111,10 @@ public sealed partial class SqlDatabase
                     }
                 }
 
-                _diskRanges[key] = cached = (snapshot.Generation, snapshot.Length, index);
+                _diskRanges[key] = cached = (snapshot.Generation, snapshot.Length, snapshot.KeyVersion(table.Id), snapshot.KeyVersion(-1), index);
             }
 
             if (cached.Index is not { } disk)
-                return null;
-            // 表已经解码时继续使用更快的内存查询路径，避免额外磁盘索引访问。
-            if (_tables.TryGetValue(table.Id, out var warm) && warm.Version == snapshot.KeyVersion(table.Id) && warm.SchemaVersion == snapshot.KeyVersion(-1))
                 return null;
             if (low is null || plan.Op == "BETWEEN" && high is null || take == 0)
                 return [];

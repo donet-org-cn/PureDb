@@ -189,14 +189,20 @@ internal static class SqliteRecord
         ulong size = ReadVarint(bytes, ref at);
         if (size > (ulong)bytes.Length || size < (ulong)at)
             throw new InvalidDataException("Invalid SQLite record header.");
-        var types = new List<ulong>();
-        while (at < (int)size)
-            types.Add(ReadVarint(bytes[..(int)size], ref at));
-        var result = new object?[types.Count];
-        at = (int)size;
-        for (int i = 0; i < types.Count; i++)
+        var header = bytes[..(int)size];
+        int columns = header.Length - at;
+        // 常见记录的类型码都只占一个字节，此时头部长度直接给出列数。
+        if (header[at..].ContainsAnyInRange((byte)128, byte.MaxValue))
         {
-            ulong type = types[i];
+            columns = 0;
+            for (int cursor = at; cursor < header.Length; columns++)
+                ReadVarint(header, ref cursor);
+        }
+        var result = new object?[columns];
+        int body = header.Length;
+        for (int i = 0; i < columns; i++)
+        {
+            ulong type = ReadVarint(header, ref at);
             int n = type switch
             {
                 0 or 8 or 9 => 0,
@@ -209,14 +215,14 @@ internal static class SqliteRecord
                 >= 12 when (type - 12) / 2 <= int.MaxValue => (int)((type - 12) / 2),
                 _ => throw new InvalidDataException("Unsupported SQLite serial type.")
             };
-            if (n > bytes.Length - at)
+            if (n > bytes.Length - body)
                 throw new InvalidDataException("Truncated SQLite record.");
-            var data = bytes.Slice(at, n);
-            at += n;
+            var data = bytes.Slice(body, n);
+            body += n;
             if (type == 0)
                 result[i] = null;
             else if (type is 8 or 9)
-                result[i] = (long)type - 8;
+                result[i] = SqlIntegerBoxes.Get((long)type - 8);
             else if (type == 7)
                 result[i] = BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64BigEndian(data));
             else if (type < 7)
@@ -224,13 +230,13 @@ internal static class SqliteRecord
                 long v = (sbyte)data[0];
                 for (int j = 1; j < n; j++)
                     v = (v << 8) | data[j];
-                result[i] = v;
+                result[i] = SqlIntegerBoxes.Get(v);
             }
             else
                 result[i] = (type & 1) == 0 ? data.ToArray() : encoding.GetString(data);
         }
 
-        if (at != bytes.Length)
+        if (body != bytes.Length)
             throw new InvalidDataException("Unexpected SQLite record bytes.");
         return result;
     }
@@ -436,12 +442,16 @@ internal sealed class SqliteFileReader : IDisposable
             int lo = 0, hi = count;
             while (lo < hi)
             {
-                int mid = lo + (hi - lo) / 2, at = BinaryPrimitives.ReadUInt16BigEndian(page.AsSpan(h + header + mid * 2));
+                int mid = lo + (hi - lo) / 2;
+                int cell = BinaryPrimitives.ReadUInt16BigEndian(page.AsSpan(h + header + mid * 2));
+                int at = cell;
                 if (type == 5)
                     at += 4;
                 else
                     SqliteRecord.ReadVarint(page, ref at);
                 long key = unchecked((long)SqliteRecord.ReadVarint(page, ref at));
+                if (type == 13 && key == id)
+                    return ReadRow(page, cell);
                 if (key < id)
                     lo = mid + 1;
                 else
@@ -449,13 +459,7 @@ internal sealed class SqliteFileReader : IDisposable
             }
 
             if (type == 13)
-            {
-                if (lo == count)
-                    return null;
-                int at = BinaryPrimitives.ReadUInt16BigEndian(page.AsSpan(h + 8 + lo * 2));
-                var row = ReadRow(page, at);
-                return row.Id == id ? row : null;
-            }
+                return null;
 
             number = lo == count ? BinaryPrimitives.ReadUInt32BigEndian(page.AsSpan(h + 8)) : BinaryPrimitives.ReadUInt32BigEndian(page.AsSpan(BinaryPrimitives.ReadUInt16BigEndian(page.AsSpan(h + 12 + lo * 2))));
         }

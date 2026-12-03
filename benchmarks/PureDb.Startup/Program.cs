@@ -5,7 +5,23 @@ using System.Text.Json;
 using PureDb;
 using PureDb.Benchmarks;
 
-Environment.SetEnvironmentVariable("SQLITE_LIBRARY", Path.GetFullPath("artifacts/sqlite/3.54.1/sqlite3.dll"));
+if (args is ["storage", var fixture, var report, var repeats])
+{
+    await NativeStorage.Run(fixture, report, int.Parse(repeats));
+    return;
+}
+if (args is ["checkpoint-layout", var layoutFixture, var layoutReport, var generations])
+{
+    await CheckpointLayout.Run(layoutFixture, layoutReport, int.Parse(generations));
+    return;
+}
+
+if (Environment.GetEnvironmentVariable("SQLITE_LIBRARY") is null)
+{
+    string library = OperatingSystem.IsWindows() ? "sqlite3.dll" : OperatingSystem.IsMacOS() ? "libsqlite3.dylib" : "libsqlite3.so";
+    string pinned = Path.GetFullPath(Path.Combine("artifacts", "sqlite", "3.54.1", library));
+    if (File.Exists(pinned)) Environment.SetEnvironmentVariable("SQLITE_LIBRARY", pinned);
+}
 const string query = "SELECT id,index_key,value FROM records WHERE index_key>=10 AND index_key<=20 ORDER BY index_key,id LIMIT 20";
 if (args[0] == "create")
 {

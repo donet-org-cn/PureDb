@@ -1,0 +1,4392 @@
+{
+  "Date": "2026-12-03",
+  "BaselineCommit": "b83e1db51576f46fac7a5499f8a44f1a34ff114e",
+  "Sdk": "10.0.402",
+  "Runtime": ".NET 10.0.15",
+  "OS": "Microsoft Windows 10.0.28000",
+  "Architecture": "X64",
+  "Processors": 20,
+  "SQLite": "3.54.1",
+  "CoreSha256": {
+    "before": "DD613EF0B4BF412B6E8AA975F78786E1C6DFF40AF8F692059757563D8F43639B",
+    "after": "ACE3886234D25EA401B5FD82264A220E4C671051C8221171C421F8DF370CDF7C"
+  },
+  "SQLiteCompatibilitySha256": {
+    "before": "13BBEAA59B487E4C8B48783D38E88773B6D938F04936A23DDA0B40CE1521981F",
+    "after": "977E017D3A862BCC9CCB059BC4BA82D3676E67A7DBEFA77D51980D07BBD5434D"
+  },
+  "NativeRows": 100000,
+  "NativeProcessOrder": [
+    "before",
+    "after",
+    "after",
+    "before"
+  ],
+  "NativeSamples": {
+    "before": [
+      [
+        {
+          "Round": 0,
+          "Name": "indexed.open",
+          "Milliseconds": 13.652,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 0,
+          "Name": "indexed.first-range",
+          "Milliseconds": 6.0208,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.open",
+          "Milliseconds": 24.4014,
+          "AllocatedBytes": 48505656
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.first-range",
+          "Milliseconds": 146.5536,
+          "AllocatedBytes": 55239648
+        },
+        {
+          "Round": 0,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1254.2524,
+          "AllocatedBytes": 188493792
+        },
+        {
+          "Round": 0,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 26.7777,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 0,
+          "Name": "read-256-blobs",
+          "Milliseconds": 79.8734,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.7798,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1259.0382,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.open",
+          "Milliseconds": 20.2037,
+          "AllocatedBytes": 48495576
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.first-range",
+          "Milliseconds": 137.9014,
+          "AllocatedBytes": 55244080
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.open",
+          "Milliseconds": 8.7122,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.first-range",
+          "Milliseconds": 3.4796,
+          "AllocatedBytes": 135280
+        },
+        {
+          "Round": 1,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1139.0815,
+          "AllocatedBytes": 189323952
+        },
+        {
+          "Round": 1,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 24.3977,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 1,
+          "Name": "read-256-blobs",
+          "Milliseconds": 83.0865,
+          "AllocatedBytes": 135451824
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.8419,
+          "AllocatedBytes": 22777304
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1347.3323,
+          "AllocatedBytes": 22778360
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.open",
+          "Milliseconds": 11.7718,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.first-range",
+          "Milliseconds": 5.4612,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.open",
+          "Milliseconds": 23.3012,
+          "AllocatedBytes": 48505552
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.first-range",
+          "Milliseconds": 199.2195,
+          "AllocatedBytes": 55239544
+        },
+        {
+          "Round": 2,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1324.8942,
+          "AllocatedBytes": 189162512
+        },
+        {
+          "Round": 2,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 24.2971,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 2,
+          "Name": "read-256-blobs",
+          "Milliseconds": 66.3729,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.9351,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1360.0046,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.open",
+          "Milliseconds": 18.9587,
+          "AllocatedBytes": 48495472
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.first-range",
+          "Milliseconds": 144.2306,
+          "AllocatedBytes": 55243928
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.open",
+          "Milliseconds": 11.4501,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.first-range",
+          "Milliseconds": 25.6924,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 3,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1329.0488,
+          "AllocatedBytes": 188940568
+        },
+        {
+          "Round": 3,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 25.7526,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 3,
+          "Name": "read-256-blobs",
+          "Milliseconds": 92.0587,
+          "AllocatedBytes": 135453224
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 8.9724,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1326.7476,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.open",
+          "Milliseconds": 10.7515,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.first-range",
+          "Milliseconds": 3.5827,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.open",
+          "Milliseconds": 22.0697,
+          "AllocatedBytes": 48505552
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.first-range",
+          "Milliseconds": 155.1302,
+          "AllocatedBytes": 55239544
+        },
+        {
+          "Round": 4,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1223.3784,
+          "AllocatedBytes": 189279096
+        },
+        {
+          "Round": 4,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 27.491,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 4,
+          "Name": "read-256-blobs",
+          "Milliseconds": 92.9202,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 12.1754,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1326.8522,
+          "AllocatedBytes": 22778440
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "Name": "indexed.open",
+          "Milliseconds": 11.1224,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 0,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.298,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.open",
+          "Milliseconds": 20.9847,
+          "AllocatedBytes": 48505656
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.first-range",
+          "Milliseconds": 180.8426,
+          "AllocatedBytes": 55239648
+        },
+        {
+          "Round": 0,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1286.0318,
+          "AllocatedBytes": 188493088
+        },
+        {
+          "Round": 0,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 26.6384,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 0,
+          "Name": "read-256-blobs",
+          "Milliseconds": 70.5735,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 11.1783,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1251.0875,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.open",
+          "Milliseconds": 20.2854,
+          "AllocatedBytes": 48495576
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.first-range",
+          "Milliseconds": 181.1531,
+          "AllocatedBytes": 55244080
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.open",
+          "Milliseconds": 9.1191,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.1225,
+          "AllocatedBytes": 135280
+        },
+        {
+          "Round": 1,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1329.373,
+          "AllocatedBytes": 189325160
+        },
+        {
+          "Round": 1,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 25.4688,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 1,
+          "Name": "read-256-blobs",
+          "Milliseconds": 79.9174,
+          "AllocatedBytes": 135450872
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 12.1538,
+          "AllocatedBytes": 22777552
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1393.8872,
+          "AllocatedBytes": 22778360
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.open",
+          "Milliseconds": 8.7617,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.first-range",
+          "Milliseconds": 11.4019,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.open",
+          "Milliseconds": 31.075,
+          "AllocatedBytes": 48505552
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.first-range",
+          "Milliseconds": 180.2307,
+          "AllocatedBytes": 55239544
+        },
+        {
+          "Round": 2,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1313.7955,
+          "AllocatedBytes": 189164456
+        },
+        {
+          "Round": 2,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 24.5497,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 2,
+          "Name": "read-256-blobs",
+          "Milliseconds": 71.6407,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 12.6238,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1358.8977,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.open",
+          "Milliseconds": 22.2297,
+          "AllocatedBytes": 48495472
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.first-range",
+          "Milliseconds": 202.0955,
+          "AllocatedBytes": 55243928
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.open",
+          "Milliseconds": 11.938,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.first-range",
+          "Milliseconds": 6.1058,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 3,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1349.5668,
+          "AllocatedBytes": 188940904
+        },
+        {
+          "Round": 3,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 26.3532,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 3,
+          "Name": "read-256-blobs",
+          "Milliseconds": 97.697,
+          "AllocatedBytes": 135454552
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 9.3672,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1329.4719,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.open",
+          "Milliseconds": 8.0088,
+          "AllocatedBytes": 89624
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.first-range",
+          "Milliseconds": 3.9122,
+          "AllocatedBytes": 135232
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.open",
+          "Milliseconds": 39.6344,
+          "AllocatedBytes": 48505552
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.first-range",
+          "Milliseconds": 170.8828,
+          "AllocatedBytes": 55239544
+        },
+        {
+          "Round": 4,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 1329.0447,
+          "AllocatedBytes": 189276784
+        },
+        {
+          "Round": 4,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 27.2577,
+          "AllocatedBytes": 4416048
+        },
+        {
+          "Round": 4,
+          "Name": "read-256-blobs",
+          "Milliseconds": 62.9213,
+          "AllocatedBytes": 135445096
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.9235,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1384.012,
+          "AllocatedBytes": 22778440
+        }
+      ]
+    ],
+    "after": [
+      [
+        {
+          "Round": 0,
+          "Name": "indexed.open",
+          "Milliseconds": 14.122,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 0,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.3199,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.open",
+          "Milliseconds": 24.8012,
+          "AllocatedBytes": 19642808
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.first-range",
+          "Milliseconds": 204.5546,
+          "AllocatedBytes": 4195240
+        },
+        {
+          "Round": 0,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.3506,
+          "AllocatedBytes": 73328
+        },
+        {
+          "Round": 0,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.7482,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 0,
+          "Name": "read-256-blobs",
+          "Milliseconds": 24.5847,
+          "AllocatedBytes": 67168632
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 11.3327,
+          "AllocatedBytes": 22788072
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1584.8137,
+          "AllocatedBytes": 22788232
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.open",
+          "Milliseconds": 26.7652,
+          "AllocatedBytes": 19642640
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.first-range",
+          "Milliseconds": 145.1323,
+          "AllocatedBytes": 4195072
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.open",
+          "Milliseconds": 10.2676,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.3639,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 1,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.1976,
+          "AllocatedBytes": 77296
+        },
+        {
+          "Round": 1,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.044,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 1,
+          "Name": "read-256-blobs",
+          "Milliseconds": 24.6382,
+          "AllocatedBytes": 67163824
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.1959,
+          "AllocatedBytes": 22779696
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1728.8527,
+          "AllocatedBytes": 22778440
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.open",
+          "Milliseconds": 14.4796,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.first-range",
+          "Milliseconds": 7.9096,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.open",
+          "Milliseconds": 21.1181,
+          "AllocatedBytes": 19642640
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.first-range",
+          "Milliseconds": 132.515,
+          "AllocatedBytes": 4195072
+        },
+        {
+          "Round": 2,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2318,
+          "AllocatedBytes": 81264
+        },
+        {
+          "Round": 2,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.0205,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 2,
+          "Name": "read-256-blobs",
+          "Milliseconds": 27.5525,
+          "AllocatedBytes": 67159504
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 12.4351,
+          "AllocatedBytes": 22780832
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1259.2273,
+          "AllocatedBytes": 22788152
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.open",
+          "Milliseconds": 15.7869,
+          "AllocatedBytes": 19644584
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.first-range",
+          "Milliseconds": 140.3694,
+          "AllocatedBytes": 4195344
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.open",
+          "Milliseconds": 17.1687,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.first-range",
+          "Milliseconds": 7.562,
+          "AllocatedBytes": 135376
+        },
+        {
+          "Round": 3,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.1785,
+          "AllocatedBytes": 85232
+        },
+        {
+          "Round": 3,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.0105,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 3,
+          "Name": "read-256-blobs",
+          "Milliseconds": 26.2713,
+          "AllocatedBytes": 67140080
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 11.8922,
+          "AllocatedBytes": 22778008
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1429.8771,
+          "AllocatedBytes": 22788232
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.open",
+          "Milliseconds": 13.9519,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.3052,
+          "AllocatedBytes": 135376
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.open",
+          "Milliseconds": 17.868,
+          "AllocatedBytes": 19642640
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.first-range",
+          "Milliseconds": 140.3598,
+          "AllocatedBytes": 4195120
+        },
+        {
+          "Round": 4,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2132,
+          "AllocatedBytes": 89200
+        },
+        {
+          "Round": 4,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.0254,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 4,
+          "Name": "read-256-blobs",
+          "Milliseconds": 26.2553,
+          "AllocatedBytes": 67167584
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 9.3686,
+          "AllocatedBytes": 22780208
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1792.9395,
+          "AllocatedBytes": 22770568
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "Name": "indexed.open",
+          "Milliseconds": 10.2379,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 0,
+          "Name": "indexed.first-range",
+          "Milliseconds": 5.7589,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.open",
+          "Milliseconds": 16.1138,
+          "AllocatedBytes": 19642808
+        },
+        {
+          "Round": 0,
+          "Name": "log-only.first-range",
+          "Milliseconds": 173.0068,
+          "AllocatedBytes": 4195240
+        },
+        {
+          "Round": 0,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2101,
+          "AllocatedBytes": 73328
+        },
+        {
+          "Round": 0,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.3986,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 0,
+          "Name": "read-256-blobs",
+          "Milliseconds": 21.8346,
+          "AllocatedBytes": 67168592
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.587,
+          "AllocatedBytes": 22787720
+        },
+        {
+          "Round": 0,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1231.0137,
+          "AllocatedBytes": 22788232
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.open",
+          "Milliseconds": 15.985,
+          "AllocatedBytes": 19644584
+        },
+        {
+          "Round": 1,
+          "Name": "log-only.first-range",
+          "Milliseconds": 129.6125,
+          "AllocatedBytes": 4195296
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.open",
+          "Milliseconds": 9.2449,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 1,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.3952,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 1,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2352,
+          "AllocatedBytes": 77296
+        },
+        {
+          "Round": 1,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.002,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 1,
+          "Name": "read-256-blobs",
+          "Milliseconds": 24.0417,
+          "AllocatedBytes": 67140080
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 15.9869,
+          "AllocatedBytes": 22777896
+        },
+        {
+          "Round": 1,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1339.8623,
+          "AllocatedBytes": 22788232
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.open",
+          "Milliseconds": 9.1189,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 2,
+          "Name": "indexed.first-range",
+          "Milliseconds": 9.8573,
+          "AllocatedBytes": 135328
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.open",
+          "Milliseconds": 19.1459,
+          "AllocatedBytes": 19642640
+        },
+        {
+          "Round": 2,
+          "Name": "log-only.first-range",
+          "Milliseconds": 133.7367,
+          "AllocatedBytes": 4195072
+        },
+        {
+          "Round": 2,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2763,
+          "AllocatedBytes": 81264
+        },
+        {
+          "Round": 2,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.003,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 2,
+          "Name": "read-256-blobs",
+          "Milliseconds": 25.4719,
+          "AllocatedBytes": 67167520
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 9.6125,
+          "AllocatedBytes": 22780584
+        },
+        {
+          "Round": 2,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1350.8205,
+          "AllocatedBytes": 22778360
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.open",
+          "Milliseconds": 39.2912,
+          "AllocatedBytes": 19644584
+        },
+        {
+          "Round": 3,
+          "Name": "log-only.first-range",
+          "Milliseconds": 131.1368,
+          "AllocatedBytes": 4195344
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.open",
+          "Milliseconds": 8.9386,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 3,
+          "Name": "indexed.first-range",
+          "Milliseconds": 4.8343,
+          "AllocatedBytes": 135376
+        },
+        {
+          "Round": 3,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.2057,
+          "AllocatedBytes": 85232
+        },
+        {
+          "Round": 3,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.1518,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 3,
+          "Name": "read-256-blobs",
+          "Milliseconds": 27.6306,
+          "AllocatedBytes": 67159856
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 12.5918,
+          "AllocatedBytes": 22780328
+        },
+        {
+          "Round": 3,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1321.4012,
+          "AllocatedBytes": 22768648
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.open",
+          "Milliseconds": 9.5473,
+          "AllocatedBytes": 24064
+        },
+        {
+          "Round": 4,
+          "Name": "indexed.first-range",
+          "Milliseconds": 3.7546,
+          "AllocatedBytes": 135376
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.open",
+          "Milliseconds": 14.7425,
+          "AllocatedBytes": 19642640
+        },
+        {
+          "Round": 4,
+          "Name": "log-only.first-range",
+          "Milliseconds": 127.4953,
+          "AllocatedBytes": 4195120
+        },
+        {
+          "Round": 4,
+          "Name": "eight-unrelated-writes-and-ranges",
+          "Milliseconds": 0.4052,
+          "AllocatedBytes": 89200
+        },
+        {
+          "Round": 4,
+          "Name": "verify-12000-frames",
+          "Milliseconds": 1.1039,
+          "AllocatedBytes": 48
+        },
+        {
+          "Round": 4,
+          "Name": "read-256-blobs",
+          "Milliseconds": 27.8727,
+          "AllocatedBytes": 67152000
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Buffered",
+          "Milliseconds": 10.8557,
+          "AllocatedBytes": 22775744
+        },
+        {
+          "Round": 4,
+          "Name": "batch-50000-Full",
+          "Milliseconds": 1326.6036,
+          "AllocatedBytes": 22778360
+        }
+      ]
+    ]
+  },
+  "InlineCheckpoint": {
+    "Generations": 8,
+    "Footprints": [
+      {
+        "Generation": 1,
+        "ExternalBytes": 36773016,
+        "EmbeddedBytes": 36773108
+      },
+      {
+        "Generation": 2,
+        "ExternalBytes": 36773339,
+        "EmbeddedBytes": 43245203
+      },
+      {
+        "Generation": 3,
+        "ExternalBytes": 36773662,
+        "EmbeddedBytes": 49717298
+      },
+      {
+        "Generation": 4,
+        "ExternalBytes": 36773985,
+        "EmbeddedBytes": 56189393
+      },
+      {
+        "Generation": 5,
+        "ExternalBytes": 36774308,
+        "EmbeddedBytes": 62661488
+      },
+      {
+        "Generation": 6,
+        "ExternalBytes": 36774631,
+        "EmbeddedBytes": 69133583
+      },
+      {
+        "Generation": 7,
+        "ExternalBytes": 36774954,
+        "EmbeddedBytes": 75605678
+      },
+      {
+        "Generation": 8,
+        "ExternalBytes": 36775277,
+        "EmbeddedBytes": 82077773
+      }
+    ],
+    "Samples": [
+      {
+        "Round": 0,
+        "Layout": "external",
+        "VerifyMs": 6.2166,
+        "BackupMs": 278.688
+      },
+      {
+        "Round": 0,
+        "Layout": "embedded",
+        "VerifyMs": 16.458,
+        "BackupMs": 653.5483
+      },
+      {
+        "Round": 1,
+        "Layout": "embedded",
+        "VerifyMs": 16.1287,
+        "BackupMs": 805.3723
+      },
+      {
+        "Round": 1,
+        "Layout": "external",
+        "VerifyMs": 7.6553,
+        "BackupMs": 295.7516
+      },
+      {
+        "Round": 2,
+        "Layout": "external",
+        "VerifyMs": 6.9465,
+        "BackupMs": 271.5034
+      },
+      {
+        "Round": 2,
+        "Layout": "embedded",
+        "VerifyMs": 18.2188,
+        "BackupMs": 690.2765
+      },
+      {
+        "Round": 3,
+        "Layout": "embedded",
+        "VerifyMs": 16.4348,
+        "BackupMs": 637.8219
+      },
+      {
+        "Round": 3,
+        "Layout": "external",
+        "VerifyMs": 6.0069,
+        "BackupMs": 245.9579
+      },
+      {
+        "Round": 4,
+        "Layout": "external",
+        "VerifyMs": 6.8837,
+        "BackupMs": 310.9273
+      },
+      {
+        "Round": 4,
+        "Layout": "embedded",
+        "VerifyMs": 16.3247,
+        "BackupMs": 643.5586
+      }
+    ]
+  },
+  "SQLiteFileRows": 2000,
+  "SQLiteFileSamples": {
+    "before": {
+      "point": [
+        {
+          "Operations": 840248,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.8330876122287705,
+          "AllocatedBytes": 1274392280,
+          "CpuMilliseconds": 828.125
+        },
+        {
+          "Operations": 816274,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.8575554286918362,
+          "AllocatedBytes": 1240788424,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 1026545,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.6818991861048468,
+          "AllocatedBytes": 1552869336,
+          "CpuMilliseconds": 781.25
+        },
+        {
+          "Operations": 757091,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.924591759775245,
+          "AllocatedBytes": 1152287136,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 1044259,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.6703318812670037,
+          "AllocatedBytes": 1578771656,
+          "CpuMilliseconds": 796.875
+        },
+        {
+          "Operations": 816030,
+          "Milliseconds": 700.0007,
+          "MicrosecondsPerOperation": 0.8578124578753231,
+          "AllocatedBytes": 1239313992,
+          "CpuMilliseconds": 796.875
+        },
+        {
+          "Operations": 1008581,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.6940445041102301,
+          "AllocatedBytes": 1524971304,
+          "CpuMilliseconds": 796.875
+        },
+        {
+          "Operations": 804476,
+          "Milliseconds": 700.0005,
+          "MicrosecondsPerOperation": 0.8701322351443672,
+          "AllocatedBytes": 1223715272,
+          "CpuMilliseconds": 796.875
+        },
+        {
+          "Operations": 1017899,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.6876912149437223,
+          "AllocatedBytes": 1539091808,
+          "CpuMilliseconds": 781.25
+        }
+      ],
+      "batch1000": [
+        {
+          "Operations": 1000,
+          "Milliseconds": 361.6223,
+          "MicrosecondsPerOperation": 361.6223,
+          "AllocatedBytes": 14264240,
+          "CpuMilliseconds": 78.125
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 311.2028,
+          "MicrosecondsPerOperation": 311.20279999999997,
+          "AllocatedBytes": 14264576,
+          "CpuMilliseconds": 109.375
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 295.3931,
+          "MicrosecondsPerOperation": 295.3931,
+          "AllocatedBytes": 14264576,
+          "CpuMilliseconds": 109.375
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 324.5183,
+          "MicrosecondsPerOperation": 324.5183,
+          "AllocatedBytes": 14264240,
+          "CpuMilliseconds": 93.75
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 376.0595,
+          "MicrosecondsPerOperation": 376.0595,
+          "AllocatedBytes": 14264576,
+          "CpuMilliseconds": 78.125
+        }
+      ],
+      "batch_fixed_update": [
+        {
+          "Operations": 1000,
+          "Milliseconds": 144.6795,
+          "MicrosecondsPerOperation": 144.6795,
+          "AllocatedBytes": 6322376,
+          "CpuMilliseconds": 46.875
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 148.5735,
+          "MicrosecondsPerOperation": 148.5735,
+          "AllocatedBytes": 6322712,
+          "CpuMilliseconds": 62.5
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 133.3937,
+          "MicrosecondsPerOperation": 133.39370000000002,
+          "AllocatedBytes": 6322712,
+          "CpuMilliseconds": 46.875
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 148.0442,
+          "MicrosecondsPerOperation": 148.04420000000002,
+          "AllocatedBytes": 6322712,
+          "CpuMilliseconds": 62.5
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 157.7087,
+          "MicrosecondsPerOperation": 157.70870000000002,
+          "AllocatedBytes": 6322376,
+          "CpuMilliseconds": 46.875
+        }
+      ]
+    },
+    "after": {
+      "point": [
+        {
+          "Operations": 829781,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.8435963224031401,
+          "AllocatedBytes": 1121940936,
+          "CpuMilliseconds": 781.25
+        },
+        {
+          "Operations": 827468,
+          "Milliseconds": 700.0002,
+          "MicrosecondsPerOperation": 0.8459544054875837,
+          "AllocatedBytes": 1118808408,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 1071201,
+          "Milliseconds": 700,
+          "MicrosecondsPerOperation": 0.6534721308139182,
+          "AllocatedBytes": 1448187464,
+          "CpuMilliseconds": 765.625
+        },
+        {
+          "Operations": 672136,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 1.0414560446100194,
+          "AllocatedBytes": 908897896,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 818969,
+          "Milliseconds": 700.0003,
+          "MicrosecondsPerOperation": 0.8547335735540662,
+          "AllocatedBytes": 1107313032,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 1043711,
+          "Milliseconds": 700.0003,
+          "MicrosecondsPerOperation": 0.6706840303493975,
+          "AllocatedBytes": 1411049352,
+          "CpuMilliseconds": 812.5
+        },
+        {
+          "Operations": 1087677,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.643573505737457,
+          "AllocatedBytes": 1470465224,
+          "CpuMilliseconds": 781.25
+        },
+        {
+          "Operations": 909025,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.7700559390555815,
+          "AllocatedBytes": 1229014600,
+          "CpuMilliseconds": 796.875
+        },
+        {
+          "Operations": 1051947,
+          "Milliseconds": 700.0001,
+          "MicrosecondsPerOperation": 0.6654328592600197,
+          "AllocatedBytes": 1422186488,
+          "CpuMilliseconds": 812.5
+        }
+      ],
+      "batch1000": [
+        {
+          "Operations": 1000,
+          "Milliseconds": 329.4669,
+          "MicrosecondsPerOperation": 329.4669,
+          "AllocatedBytes": 13534120,
+          "CpuMilliseconds": 93.75
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 364.3022,
+          "MicrosecondsPerOperation": 364.3022,
+          "AllocatedBytes": 13533784,
+          "CpuMilliseconds": 93.75
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 353.2943,
+          "MicrosecondsPerOperation": 353.29429999999996,
+          "AllocatedBytes": 13533784,
+          "CpuMilliseconds": 109.375
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 376.4506,
+          "MicrosecondsPerOperation": 376.45059999999995,
+          "AllocatedBytes": 13533784,
+          "CpuMilliseconds": 125
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 291.0312,
+          "MicrosecondsPerOperation": 291.0312,
+          "AllocatedBytes": 13534120,
+          "CpuMilliseconds": 93.75
+        }
+      ],
+      "batch_fixed_update": [
+        {
+          "Operations": 1000,
+          "Milliseconds": 145.2237,
+          "MicrosecondsPerOperation": 145.2237,
+          "AllocatedBytes": 5080696,
+          "CpuMilliseconds": 78.125
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 148.1788,
+          "MicrosecondsPerOperation": 148.1788,
+          "AllocatedBytes": 5080696,
+          "CpuMilliseconds": 62.5
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 133.6699,
+          "MicrosecondsPerOperation": 133.66989999999998,
+          "AllocatedBytes": 5080696,
+          "CpuMilliseconds": 78.125
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 153.3007,
+          "MicrosecondsPerOperation": 153.3007,
+          "AllocatedBytes": 5080696,
+          "CpuMilliseconds": 46.875
+        },
+        {
+          "Operations": 1000,
+          "Milliseconds": 148.3263,
+          "MicrosecondsPerOperation": 148.32629999999997,
+          "AllocatedBytes": 5080696,
+          "CpuMilliseconds": 62.5
+        }
+      ]
+    }
+  },
+  "ScaleRows": 100000,
+  "ScaleSamples": {
+    "before": [
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 251.6658,
+          "CpuMilliseconds": 265.625,
+          "AllocatedBytes": 156723016
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.5521,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 340.1892,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.0327,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 69.5595,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 58698096
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 29.9773,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11180376
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 17.4278,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8901112
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 283.07,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 19026632
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.6993,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.0092,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 7.8701,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 276.6816,
+          "CpuMilliseconds": 296.875,
+          "AllocatedBytes": 156721992
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 24.8639,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 355.8258,
+          "CpuMilliseconds": 125,
+          "AllocatedBytes": 91648
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.7811,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 90.9606,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 61270328
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 23.2906,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 10890744
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 13.175,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 9114816
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 314.6338,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 19267552
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.4718,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 0.919,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.1967,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 263.956,
+          "CpuMilliseconds": 265.625,
+          "AllocatedBytes": 156721968
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.0594,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 342.4116,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 91648
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.2032,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 69.6464,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 60074880
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 26.8119,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 11256552
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 15.2862,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9407448
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 285.445,
+          "CpuMilliseconds": 125,
+          "AllocatedBytes": 18535880
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.6609,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 0.979,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 7.7949,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 266.7347,
+          "CpuMilliseconds": 265.625,
+          "AllocatedBytes": 156722000
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.3664,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 356.2599,
+          "CpuMilliseconds": 46.875,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.845,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 78.6856,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 58698096
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 31.0216,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11180400
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 17.2261,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8908184
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 285.0225,
+          "CpuMilliseconds": 93.75,
+          "AllocatedBytes": 19051216
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.6807,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 0.9262,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.2165,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 256.614,
+          "CpuMilliseconds": 265.625,
+          "AllocatedBytes": 156722016
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 26.0627,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 281.4866,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.8858,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 76.9178,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 61270328
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 28.2937,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 10866120
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 15.2671,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9123800
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 294.4783,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 19267352
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.9595,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 43728
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 0.9358,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.4579,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 265.7076,
+          "CpuMilliseconds": 250,
+          "AllocatedBytes": 156721992
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 26.9576,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 317.6685,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 91648
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.1116,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 74.431,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 61270328
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 28.7878,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 10890744
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 16.4125,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9114816
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 291.9604,
+          "CpuMilliseconds": 93.75,
+          "AllocatedBytes": 19261536
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.7417,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.0394,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.3482,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3117416
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 261.6711,
+          "CpuMilliseconds": 281.25,
+          "AllocatedBytes": 156721968
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.1301,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1222136
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 246.857,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.9326,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 405200
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 85.629,
+          "CpuMilliseconds": 93.75,
+          "AllocatedBytes": 60372056
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 28.8767,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11207920
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 14.0768,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8931768
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 315.0025,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 19011880
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.7407,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.0659,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 130040
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.0639,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3117416
+        }
+      ]
+    ],
+    "after": [
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 246.6101,
+          "CpuMilliseconds": 203.125,
+          "AllocatedBytes": 156722000
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.3739,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 323.2272,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.7836,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 71.6149,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 60671120
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 29.4662,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11105896
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 13.4309,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8697976
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 300.9042,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 19326280
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.5201,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.1414,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 7.6087,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 273.1089,
+          "CpuMilliseconds": 281.25,
+          "AllocatedBytes": 156721984
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 27.4158,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 329.2604,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.2099,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 78.1696,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 60356560
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 29.5313,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11208864
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 13.9604,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8929368
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 288.7678,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 18971160
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.7391,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.2503,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.2079,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 264.4254,
+          "CpuMilliseconds": 250,
+          "AllocatedBytes": 156722000
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.6743,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 352.4809,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.259,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 85.4037,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 60817200
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 32.8625,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11641208
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 14.9908,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9044432
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 285.3414,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 18489800
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.8076,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.1973,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.1223,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 264.2756,
+          "CpuMilliseconds": 250,
+          "AllocatedBytes": 156722000
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 24.3776,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 345.6644,
+          "CpuMilliseconds": 46.875,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.8472,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 72.9984,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 61407864
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 30.4324,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 10834240
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 14.5422,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9136048
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 302.5584,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 19239920
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.597,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.1267,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 7.7473,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 270.9884,
+          "CpuMilliseconds": 281.25,
+          "AllocatedBytes": 156722016
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.5006,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 321.5751,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.6688,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 99.2296,
+          "CpuMilliseconds": 93.75,
+          "AllocatedBytes": 61662568
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 25.5325,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 10811480
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 12.4062,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9039992
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 303.0945,
+          "CpuMilliseconds": 62.5,
+          "AllocatedBytes": 19386656
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.9321,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.2967,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.6715,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 268.2377,
+          "CpuMilliseconds": 250,
+          "AllocatedBytes": 156721976
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 26.4832,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 398.6019,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 91672
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 4.6309,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 86.89,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 60838624
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 31.4532,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 10866640
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 17.1721,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 9335520
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 272.8206,
+          "CpuMilliseconds": 109.375,
+          "AllocatedBytes": 19191760
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 5.8794,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 19104
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.2375,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 7.9397,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 3112616
+        }
+      ],
+      [
+        {
+          "Name": "insert_batches_1000",
+          "Operations": 100000,
+          "Milliseconds": 279.4213,
+          "CpuMilliseconds": 281.25,
+          "AllocatedBytes": 156721968
+        },
+        {
+          "Name": "range20_after_ingest",
+          "Operations": 30,
+          "Milliseconds": 25.8414,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 1223296
+        },
+        {
+          "Name": "checkpoint",
+          "Operations": 1,
+          "Milliseconds": 323.2468,
+          "CpuMilliseconds": 46.875,
+          "AllocatedBytes": 91624
+        },
+        {
+          "Name": "range20_after_checkpoint",
+          "Operations": 30,
+          "Milliseconds": 3.8709,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 406360
+        },
+        {
+          "Name": "range20_hot",
+          "Operations": 10000,
+          "Milliseconds": 90.9828,
+          "CpuMilliseconds": 78.125,
+          "AllocatedBytes": 61158384
+        },
+        {
+          "Name": "update_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 29.5374,
+          "CpuMilliseconds": 31.25,
+          "AllocatedBytes": 11178560
+        },
+        {
+          "Name": "delete_range_10000",
+          "Operations": 10000,
+          "Milliseconds": 13.8926,
+          "CpuMilliseconds": 15.625,
+          "AllocatedBytes": 8901848
+        },
+        {
+          "Name": "compact",
+          "Operations": 1,
+          "Milliseconds": 283.9682,
+          "CpuMilliseconds": 46.875,
+          "AllocatedBytes": 18958960
+        },
+        {
+          "Name": "close",
+          "Operations": 1,
+          "Milliseconds": 6.0512,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 43728
+        },
+        {
+          "Name": "reopen_and_first_range",
+          "Operations": 1,
+          "Milliseconds": 1.2551,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 64528
+        },
+        {
+          "Name": "point_10000",
+          "Operations": 10000,
+          "Milliseconds": 8.4415,
+          "CpuMilliseconds": 0,
+          "AllocatedBytes": 3112616
+        }
+      ]
+    ]
+  },
+  "ExistingFileReopenSamples": {
+    "before": [
+      [
+        {
+          "Round": 0,
+          "OpenUs": 286.3,
+          "FirstQueryUs": 352.1,
+          "CloseUs": 73.1,
+          "TotalUs": 711.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 1,
+          "OpenUs": 219.4,
+          "FirstQueryUs": 224.6,
+          "CloseUs": 51.6,
+          "TotalUs": 495.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 2,
+          "OpenUs": 200.2,
+          "FirstQueryUs": 222.6,
+          "CloseUs": 45.9,
+          "TotalUs": 468.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 3,
+          "OpenUs": 200.8,
+          "FirstQueryUs": 198.2,
+          "CloseUs": 44.8,
+          "TotalUs": 443.8,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 4,
+          "OpenUs": 202.8,
+          "FirstQueryUs": 243.9,
+          "CloseUs": 59,
+          "TotalUs": 505.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 5,
+          "OpenUs": 204.3,
+          "FirstQueryUs": 221.5,
+          "CloseUs": 51.5,
+          "TotalUs": 477.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 6,
+          "OpenUs": 204.7,
+          "FirstQueryUs": 213.2,
+          "CloseUs": 50.6,
+          "TotalUs": 468.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 7,
+          "OpenUs": 221,
+          "FirstQueryUs": 210.1,
+          "CloseUs": 49.4,
+          "TotalUs": 480.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 8,
+          "OpenUs": 186.5,
+          "FirstQueryUs": 205.4,
+          "CloseUs": 49.4,
+          "TotalUs": 441.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 9,
+          "OpenUs": 202,
+          "FirstQueryUs": 208.5,
+          "CloseUs": 47.5,
+          "TotalUs": 458,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 10,
+          "OpenUs": 208.2,
+          "FirstQueryUs": 215.4,
+          "CloseUs": 48.7,
+          "TotalUs": 472.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 11,
+          "OpenUs": 250.9,
+          "FirstQueryUs": 259.9,
+          "CloseUs": 61.6,
+          "TotalUs": 572.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 12,
+          "OpenUs": 216,
+          "FirstQueryUs": 221.8,
+          "CloseUs": 49.3,
+          "TotalUs": 487.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 13,
+          "OpenUs": 191.6,
+          "FirstQueryUs": 212.5,
+          "CloseUs": 47.9,
+          "TotalUs": 452,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 14,
+          "OpenUs": 197.8,
+          "FirstQueryUs": 215.7,
+          "CloseUs": 49,
+          "TotalUs": 462.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 15,
+          "OpenUs": 198.9,
+          "FirstQueryUs": 209.2,
+          "CloseUs": 48.7,
+          "TotalUs": 456.8,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 16,
+          "OpenUs": 202,
+          "FirstQueryUs": 210.3,
+          "CloseUs": 46.8,
+          "TotalUs": 459.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 17,
+          "OpenUs": 195,
+          "FirstQueryUs": 207.1,
+          "CloseUs": 47.7,
+          "TotalUs": 449.8,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 18,
+          "OpenUs": 210.2,
+          "FirstQueryUs": 225.6,
+          "CloseUs": 59.2,
+          "TotalUs": 495,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 19,
+          "OpenUs": 203.2,
+          "FirstQueryUs": 233.1,
+          "CloseUs": 54.1,
+          "TotalUs": 490.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 20,
+          "OpenUs": 189.9,
+          "FirstQueryUs": 203.1,
+          "CloseUs": 47.9,
+          "TotalUs": 440.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 21,
+          "OpenUs": 283.4,
+          "FirstQueryUs": 218.1,
+          "CloseUs": 51.7,
+          "TotalUs": 553.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 22,
+          "OpenUs": 203,
+          "FirstQueryUs": 203.2,
+          "CloseUs": 48.9,
+          "TotalUs": 455.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 23,
+          "OpenUs": 189,
+          "FirstQueryUs": 202.3,
+          "CloseUs": 47.5,
+          "TotalUs": 438.8,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 24,
+          "OpenUs": 190.5,
+          "FirstQueryUs": 204.4,
+          "CloseUs": 47.7,
+          "TotalUs": 442.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 25,
+          "OpenUs": 226.7,
+          "FirstQueryUs": 215.2,
+          "CloseUs": 49.8,
+          "TotalUs": 491.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 26,
+          "OpenUs": 191.6,
+          "FirstQueryUs": 210.9,
+          "CloseUs": 49.4,
+          "TotalUs": 451.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 27,
+          "OpenUs": 179.3,
+          "FirstQueryUs": 201.9,
+          "CloseUs": 47.4,
+          "TotalUs": 428.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 28,
+          "OpenUs": 195.1,
+          "FirstQueryUs": 211.7,
+          "CloseUs": 49.9,
+          "TotalUs": 456.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 29,
+          "OpenUs": 251.7,
+          "FirstQueryUs": 224.1,
+          "CloseUs": 54.1,
+          "TotalUs": 529.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 30,
+          "OpenUs": 206.2,
+          "FirstQueryUs": 218.9,
+          "CloseUs": 49.9,
+          "TotalUs": 475,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "OpenUs": 585.1,
+          "FirstQueryUs": 396.5,
+          "CloseUs": 72.6,
+          "TotalUs": 1054.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 1,
+          "OpenUs": 187.5,
+          "FirstQueryUs": 201.1,
+          "CloseUs": 44.7,
+          "TotalUs": 433.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 2,
+          "OpenUs": 170.9,
+          "FirstQueryUs": 187.5,
+          "CloseUs": 41.9,
+          "TotalUs": 400.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 3,
+          "OpenUs": 154.5,
+          "FirstQueryUs": 184.3,
+          "CloseUs": 41.6,
+          "TotalUs": 380.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 4,
+          "OpenUs": 153.5,
+          "FirstQueryUs": 188.9,
+          "CloseUs": 44.3,
+          "TotalUs": 386.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 5,
+          "OpenUs": 184.6,
+          "FirstQueryUs": 197.9,
+          "CloseUs": 43.6,
+          "TotalUs": 426.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 6,
+          "OpenUs": 167.9,
+          "FirstQueryUs": 179.8,
+          "CloseUs": 40.2,
+          "TotalUs": 387.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 7,
+          "OpenUs": 167.2,
+          "FirstQueryUs": 180.1,
+          "CloseUs": 41.9,
+          "TotalUs": 389.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 8,
+          "OpenUs": 188.1,
+          "FirstQueryUs": 182.4,
+          "CloseUs": 41.5,
+          "TotalUs": 412,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 9,
+          "OpenUs": 187.2,
+          "FirstQueryUs": 192.3,
+          "CloseUs": 42.6,
+          "TotalUs": 422.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 10,
+          "OpenUs": 177,
+          "FirstQueryUs": 197.3,
+          "CloseUs": 42.1,
+          "TotalUs": 416.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 11,
+          "OpenUs": 175.7,
+          "FirstQueryUs": 180.9,
+          "CloseUs": 41.6,
+          "TotalUs": 398.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 12,
+          "OpenUs": 186.3,
+          "FirstQueryUs": 190.6,
+          "CloseUs": 41.4,
+          "TotalUs": 418.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 13,
+          "OpenUs": 541.8,
+          "FirstQueryUs": 296.4,
+          "CloseUs": 61,
+          "TotalUs": 899.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 14,
+          "OpenUs": 165.9,
+          "FirstQueryUs": 183.2,
+          "CloseUs": 43.3,
+          "TotalUs": 392.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 15,
+          "OpenUs": 203.4,
+          "FirstQueryUs": 198.2,
+          "CloseUs": 47.9,
+          "TotalUs": 449.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 16,
+          "OpenUs": 197.3,
+          "FirstQueryUs": 210.2,
+          "CloseUs": 46.6,
+          "TotalUs": 454.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 17,
+          "OpenUs": 183.8,
+          "FirstQueryUs": 191.8,
+          "CloseUs": 44,
+          "TotalUs": 419.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 18,
+          "OpenUs": 191.4,
+          "FirstQueryUs": 191.8,
+          "CloseUs": 44.2,
+          "TotalUs": 427.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 19,
+          "OpenUs": 176.6,
+          "FirstQueryUs": 183.5,
+          "CloseUs": 43,
+          "TotalUs": 403.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 20,
+          "OpenUs": 165.6,
+          "FirstQueryUs": 198.5,
+          "CloseUs": 42.8,
+          "TotalUs": 406.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 21,
+          "OpenUs": 185.1,
+          "FirstQueryUs": 188.2,
+          "CloseUs": 42.6,
+          "TotalUs": 415.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 22,
+          "OpenUs": 164.3,
+          "FirstQueryUs": 177.4,
+          "CloseUs": 41.5,
+          "TotalUs": 383.2,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 23,
+          "OpenUs": 171.9,
+          "FirstQueryUs": 887.6,
+          "CloseUs": 57.2,
+          "TotalUs": 1116.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 24,
+          "OpenUs": 170.9,
+          "FirstQueryUs": 182.6,
+          "CloseUs": 42.6,
+          "TotalUs": 396.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 25,
+          "OpenUs": 173.9,
+          "FirstQueryUs": 184.8,
+          "CloseUs": 43.9,
+          "TotalUs": 402.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 26,
+          "OpenUs": 169.4,
+          "FirstQueryUs": 182,
+          "CloseUs": 45.6,
+          "TotalUs": 397,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 27,
+          "OpenUs": 169.8,
+          "FirstQueryUs": 181.7,
+          "CloseUs": 42.9,
+          "TotalUs": 394.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 28,
+          "OpenUs": 199.6,
+          "FirstQueryUs": 204.8,
+          "CloseUs": 43.3,
+          "TotalUs": 447.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 29,
+          "OpenUs": 204.1,
+          "FirstQueryUs": 215.5,
+          "CloseUs": 48.5,
+          "TotalUs": 468.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 30,
+          "OpenUs": 181.9,
+          "FirstQueryUs": 197.3,
+          "CloseUs": 46.8,
+          "TotalUs": 426,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "OpenUs": 257.6,
+          "FirstQueryUs": 312.9,
+          "CloseUs": 63.9,
+          "TotalUs": 634.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 1,
+          "OpenUs": 165.3,
+          "FirstQueryUs": 191.9,
+          "CloseUs": 46.9,
+          "TotalUs": 404.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 2,
+          "OpenUs": 163.3,
+          "FirstQueryUs": 187.9,
+          "CloseUs": 43.3,
+          "TotalUs": 394.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 3,
+          "OpenUs": 175.6,
+          "FirstQueryUs": 206.9,
+          "CloseUs": 43.6,
+          "TotalUs": 426.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 4,
+          "OpenUs": 176.9,
+          "FirstQueryUs": 227.1,
+          "CloseUs": 50.5,
+          "TotalUs": 454.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 5,
+          "OpenUs": 181.1,
+          "FirstQueryUs": 204.7,
+          "CloseUs": 48.5,
+          "TotalUs": 434.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 6,
+          "OpenUs": 163.5,
+          "FirstQueryUs": 193.3,
+          "CloseUs": 43.3,
+          "TotalUs": 400.1,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 7,
+          "OpenUs": 178.6,
+          "FirstQueryUs": 197.1,
+          "CloseUs": 45.7,
+          "TotalUs": 421.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 8,
+          "OpenUs": 193.5,
+          "FirstQueryUs": 199.8,
+          "CloseUs": 47,
+          "TotalUs": 440.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 9,
+          "OpenUs": 167,
+          "FirstQueryUs": 192.8,
+          "CloseUs": 45.7,
+          "TotalUs": 405.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 10,
+          "OpenUs": 161.3,
+          "FirstQueryUs": 213,
+          "CloseUs": 44,
+          "TotalUs": 418.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 11,
+          "OpenUs": 163.7,
+          "FirstQueryUs": 190.7,
+          "CloseUs": 45.1,
+          "TotalUs": 399.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 12,
+          "OpenUs": 205.8,
+          "FirstQueryUs": 219.4,
+          "CloseUs": 50.6,
+          "TotalUs": 475.8,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 13,
+          "OpenUs": 173.1,
+          "FirstQueryUs": 206.7,
+          "CloseUs": 45.5,
+          "TotalUs": 425.3,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 14,
+          "OpenUs": 243.9,
+          "FirstQueryUs": 199.5,
+          "CloseUs": 47,
+          "TotalUs": 490.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 15,
+          "OpenUs": 181.7,
+          "FirstQueryUs": 198.8,
+          "CloseUs": 44.9,
+          "TotalUs": 425.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 16,
+          "OpenUs": 249.8,
+          "FirstQueryUs": 220.1,
+          "CloseUs": 49.8,
+          "TotalUs": 519.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 17,
+          "OpenUs": 181.1,
+          "FirstQueryUs": 207.2,
+          "CloseUs": 70.3,
+          "TotalUs": 458.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 18,
+          "OpenUs": 178.5,
+          "FirstQueryUs": 195.3,
+          "CloseUs": 46.8,
+          "TotalUs": 420.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 19,
+          "OpenUs": 174,
+          "FirstQueryUs": 223,
+          "CloseUs": 50.7,
+          "TotalUs": 447.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 20,
+          "OpenUs": 182.8,
+          "FirstQueryUs": 200.1,
+          "CloseUs": 46.8,
+          "TotalUs": 429.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 21,
+          "OpenUs": 169.6,
+          "FirstQueryUs": 193.3,
+          "CloseUs": 44.1,
+          "TotalUs": 407,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 22,
+          "OpenUs": 165.3,
+          "FirstQueryUs": 192.1,
+          "CloseUs": 53.6,
+          "TotalUs": 411,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 23,
+          "OpenUs": 162.2,
+          "FirstQueryUs": 187.4,
+          "CloseUs": 43.8,
+          "TotalUs": 393.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 24,
+          "OpenUs": 193.1,
+          "FirstQueryUs": 209.8,
+          "CloseUs": 47,
+          "TotalUs": 449.9,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 25,
+          "OpenUs": 168.4,
+          "FirstQueryUs": 194,
+          "CloseUs": 44.3,
+          "TotalUs": 406.7,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 26,
+          "OpenUs": 162.6,
+          "FirstQueryUs": 190.1,
+          "CloseUs": 44.9,
+          "TotalUs": 397.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 27,
+          "OpenUs": 165.8,
+          "FirstQueryUs": 187.8,
+          "CloseUs": 44,
+          "TotalUs": 397.6,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 28,
+          "OpenUs": 193.7,
+          "FirstQueryUs": 208.1,
+          "CloseUs": 47.6,
+          "TotalUs": 449.4,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 29,
+          "OpenUs": 167.7,
+          "FirstQueryUs": 195.7,
+          "CloseUs": 50.1,
+          "TotalUs": 413.5,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        },
+        {
+          "Round": 30,
+          "OpenUs": 163.8,
+          "FirstQueryUs": 188.3,
+          "CloseUs": 43.9,
+          "TotalUs": 396,
+          "CpuMs": 0,
+          "AllocationBytes": 226680
+        }
+      ]
+    ],
+    "after": [
+      [
+        {
+          "Round": 0,
+          "OpenUs": 257.5,
+          "FirstQueryUs": 375.3,
+          "CloseUs": 83.3,
+          "TotalUs": 716.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 1,
+          "OpenUs": 179.6,
+          "FirstQueryUs": 208.6,
+          "CloseUs": 54.4,
+          "TotalUs": 442.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 2,
+          "OpenUs": 206.8,
+          "FirstQueryUs": 255.9,
+          "CloseUs": 59.5,
+          "TotalUs": 522.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 3,
+          "OpenUs": 211.2,
+          "FirstQueryUs": 215.7,
+          "CloseUs": 58.5,
+          "TotalUs": 485.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 4,
+          "OpenUs": 216,
+          "FirstQueryUs": 216.1,
+          "CloseUs": 56,
+          "TotalUs": 488.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 5,
+          "OpenUs": 206.4,
+          "FirstQueryUs": 210.8,
+          "CloseUs": 62.3,
+          "TotalUs": 479.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 6,
+          "OpenUs": 197.7,
+          "FirstQueryUs": 210.1,
+          "CloseUs": 53.9,
+          "TotalUs": 461.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 7,
+          "OpenUs": 220.2,
+          "FirstQueryUs": 217,
+          "CloseUs": 57.1,
+          "TotalUs": 494.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 8,
+          "OpenUs": 204.7,
+          "FirstQueryUs": 215.4,
+          "CloseUs": 56.5,
+          "TotalUs": 476.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 9,
+          "OpenUs": 199.5,
+          "FirstQueryUs": 214.3,
+          "CloseUs": 57.4,
+          "TotalUs": 471.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 10,
+          "OpenUs": 211.9,
+          "FirstQueryUs": 222.4,
+          "CloseUs": 57.7,
+          "TotalUs": 492,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 11,
+          "OpenUs": 213.3,
+          "FirstQueryUs": 220.2,
+          "CloseUs": 57.3,
+          "TotalUs": 490.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 12,
+          "OpenUs": 201.4,
+          "FirstQueryUs": 217.1,
+          "CloseUs": 56.6,
+          "TotalUs": 475.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 13,
+          "OpenUs": 197.4,
+          "FirstQueryUs": 208.2,
+          "CloseUs": 53,
+          "TotalUs": 458.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 14,
+          "OpenUs": 178.2,
+          "FirstQueryUs": 197.9,
+          "CloseUs": 53,
+          "TotalUs": 429.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 15,
+          "OpenUs": 229.4,
+          "FirstQueryUs": 230,
+          "CloseUs": 58.6,
+          "TotalUs": 518,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 16,
+          "OpenUs": 337.7,
+          "FirstQueryUs": 294.6,
+          "CloseUs": 76.6,
+          "TotalUs": 708.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 17,
+          "OpenUs": 428.4,
+          "FirstQueryUs": 275.3,
+          "CloseUs": 70.7,
+          "TotalUs": 774.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 18,
+          "OpenUs": 363.4,
+          "FirstQueryUs": 267.7,
+          "CloseUs": 72.2,
+          "TotalUs": 703.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 19,
+          "OpenUs": 296.4,
+          "FirstQueryUs": 254.8,
+          "CloseUs": 66,
+          "TotalUs": 617.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 20,
+          "OpenUs": 238,
+          "FirstQueryUs": 226.3,
+          "CloseUs": 59.7,
+          "TotalUs": 524,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 21,
+          "OpenUs": 226.2,
+          "FirstQueryUs": 217.1,
+          "CloseUs": 58.7,
+          "TotalUs": 502,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 22,
+          "OpenUs": 291.1,
+          "FirstQueryUs": 283.9,
+          "CloseUs": 81,
+          "TotalUs": 656,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 23,
+          "OpenUs": 273.9,
+          "FirstQueryUs": 243.1,
+          "CloseUs": 63.5,
+          "TotalUs": 580.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 24,
+          "OpenUs": 219.9,
+          "FirstQueryUs": 227.1,
+          "CloseUs": 65.2,
+          "TotalUs": 512.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 25,
+          "OpenUs": 223.8,
+          "FirstQueryUs": 222.4,
+          "CloseUs": 56.4,
+          "TotalUs": 502.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 26,
+          "OpenUs": 390.1,
+          "FirstQueryUs": 293.8,
+          "CloseUs": 71.2,
+          "TotalUs": 755.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 27,
+          "OpenUs": 505.2,
+          "FirstQueryUs": 399.9,
+          "CloseUs": 85.5,
+          "TotalUs": 990.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 28,
+          "OpenUs": 358,
+          "FirstQueryUs": 316.6,
+          "CloseUs": 79.6,
+          "TotalUs": 754.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 29,
+          "OpenUs": 307.7,
+          "FirstQueryUs": 253.1,
+          "CloseUs": 65.5,
+          "TotalUs": 626.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 30,
+          "OpenUs": 291.8,
+          "FirstQueryUs": 262.6,
+          "CloseUs": 66.2,
+          "TotalUs": 620.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "OpenUs": 208.1,
+          "FirstQueryUs": 308.6,
+          "CloseUs": 67.7,
+          "TotalUs": 584.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 1,
+          "OpenUs": 147.9,
+          "FirstQueryUs": 188.7,
+          "CloseUs": 49.6,
+          "TotalUs": 386.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 2,
+          "OpenUs": 172.8,
+          "FirstQueryUs": 223.3,
+          "CloseUs": 50,
+          "TotalUs": 446.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 3,
+          "OpenUs": 159.5,
+          "FirstQueryUs": 184,
+          "CloseUs": 46.7,
+          "TotalUs": 390.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 4,
+          "OpenUs": 151.8,
+          "FirstQueryUs": 179.6,
+          "CloseUs": 47.4,
+          "TotalUs": 378.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 5,
+          "OpenUs": 141.1,
+          "FirstQueryUs": 182.8,
+          "CloseUs": 49,
+          "TotalUs": 372.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 6,
+          "OpenUs": 143.3,
+          "FirstQueryUs": 175.7,
+          "CloseUs": 46.5,
+          "TotalUs": 365.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 7,
+          "OpenUs": 167.9,
+          "FirstQueryUs": 182.1,
+          "CloseUs": 47.9,
+          "TotalUs": 397.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 8,
+          "OpenUs": 149.4,
+          "FirstQueryUs": 175.9,
+          "CloseUs": 46.4,
+          "TotalUs": 371.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 9,
+          "OpenUs": 148.1,
+          "FirstQueryUs": 179.3,
+          "CloseUs": 46.8,
+          "TotalUs": 374.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 10,
+          "OpenUs": 144.5,
+          "FirstQueryUs": 187.2,
+          "CloseUs": 47.3,
+          "TotalUs": 379,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 11,
+          "OpenUs": 176.9,
+          "FirstQueryUs": 199.8,
+          "CloseUs": 49.6,
+          "TotalUs": 426.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 12,
+          "OpenUs": 145.1,
+          "FirstQueryUs": 185.4,
+          "CloseUs": 47.4,
+          "TotalUs": 377.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 13,
+          "OpenUs": 154.2,
+          "FirstQueryUs": 179.8,
+          "CloseUs": 46.2,
+          "TotalUs": 380.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 14,
+          "OpenUs": 141.2,
+          "FirstQueryUs": 176.2,
+          "CloseUs": 47.4,
+          "TotalUs": 364.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 15,
+          "OpenUs": 192.7,
+          "FirstQueryUs": 193.8,
+          "CloseUs": 53,
+          "TotalUs": 439.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 16,
+          "OpenUs": 150.9,
+          "FirstQueryUs": 180.7,
+          "CloseUs": 48.6,
+          "TotalUs": 380.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 17,
+          "OpenUs": 160.7,
+          "FirstQueryUs": 189.9,
+          "CloseUs": 50.9,
+          "TotalUs": 401.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 18,
+          "OpenUs": 146.3,
+          "FirstQueryUs": 178,
+          "CloseUs": 47.3,
+          "TotalUs": 371.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 19,
+          "OpenUs": 170.2,
+          "FirstQueryUs": 186.2,
+          "CloseUs": 49.8,
+          "TotalUs": 406.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 20,
+          "OpenUs": 171.9,
+          "FirstQueryUs": 191.5,
+          "CloseUs": 49.8,
+          "TotalUs": 413.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 21,
+          "OpenUs": 162.2,
+          "FirstQueryUs": 183.5,
+          "CloseUs": 48.7,
+          "TotalUs": 394.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 22,
+          "OpenUs": 153.3,
+          "FirstQueryUs": 184.4,
+          "CloseUs": 48.1,
+          "TotalUs": 385.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 23,
+          "OpenUs": 159.8,
+          "FirstQueryUs": 185.6,
+          "CloseUs": 48.4,
+          "TotalUs": 393.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 24,
+          "OpenUs": 203.3,
+          "FirstQueryUs": 203.5,
+          "CloseUs": 54.3,
+          "TotalUs": 461.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 25,
+          "OpenUs": 175.8,
+          "FirstQueryUs": 191.1,
+          "CloseUs": 50.6,
+          "TotalUs": 417.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 26,
+          "OpenUs": 213.4,
+          "FirstQueryUs": 243.8,
+          "CloseUs": 66.1,
+          "TotalUs": 523.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 27,
+          "OpenUs": 167.6,
+          "FirstQueryUs": 196.7,
+          "CloseUs": 53.8,
+          "TotalUs": 418.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 28,
+          "OpenUs": 154.3,
+          "FirstQueryUs": 193.2,
+          "CloseUs": 50.5,
+          "TotalUs": 398,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 29,
+          "OpenUs": 157.5,
+          "FirstQueryUs": 203.2,
+          "CloseUs": 51.5,
+          "TotalUs": 412.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 30,
+          "OpenUs": 157.6,
+          "FirstQueryUs": 190.3,
+          "CloseUs": 52.7,
+          "TotalUs": 400.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        }
+      ],
+      [
+        {
+          "Round": 0,
+          "OpenUs": 263.2,
+          "FirstQueryUs": 346,
+          "CloseUs": 73.9,
+          "TotalUs": 683.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 1,
+          "OpenUs": 182.6,
+          "FirstQueryUs": 191.4,
+          "CloseUs": 50.3,
+          "TotalUs": 424.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 2,
+          "OpenUs": 279.3,
+          "FirstQueryUs": 270.1,
+          "CloseUs": 59.7,
+          "TotalUs": 609.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 3,
+          "OpenUs": 173,
+          "FirstQueryUs": 198.7,
+          "CloseUs": 53.2,
+          "TotalUs": 424.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 4,
+          "OpenUs": 196.1,
+          "FirstQueryUs": 203.2,
+          "CloseUs": 54.3,
+          "TotalUs": 453.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 5,
+          "OpenUs": 205.2,
+          "FirstQueryUs": 222.6,
+          "CloseUs": 58.5,
+          "TotalUs": 486.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 6,
+          "OpenUs": 163.4,
+          "FirstQueryUs": 192.2,
+          "CloseUs": 50.3,
+          "TotalUs": 405.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 7,
+          "OpenUs": 159.7,
+          "FirstQueryUs": 191.6,
+          "CloseUs": 50.7,
+          "TotalUs": 402,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 8,
+          "OpenUs": 173.8,
+          "FirstQueryUs": 194.2,
+          "CloseUs": 53.5,
+          "TotalUs": 421.5,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 9,
+          "OpenUs": 162,
+          "FirstQueryUs": 190.7,
+          "CloseUs": 50.6,
+          "TotalUs": 403.3,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 10,
+          "OpenUs": 199.9,
+          "FirstQueryUs": 201.2,
+          "CloseUs": 89,
+          "TotalUs": 490.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 11,
+          "OpenUs": 168.6,
+          "FirstQueryUs": 197.3,
+          "CloseUs": 52.1,
+          "TotalUs": 418,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 12,
+          "OpenUs": 161.8,
+          "FirstQueryUs": 207,
+          "CloseUs": 52.2,
+          "TotalUs": 421,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 13,
+          "OpenUs": 146.1,
+          "FirstQueryUs": 184.4,
+          "CloseUs": 49.7,
+          "TotalUs": 380.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 14,
+          "OpenUs": 142.7,
+          "FirstQueryUs": 191.1,
+          "CloseUs": 48.2,
+          "TotalUs": 382,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 15,
+          "OpenUs": 144.7,
+          "FirstQueryUs": 176.1,
+          "CloseUs": 46.1,
+          "TotalUs": 366.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 16,
+          "OpenUs": 142.7,
+          "FirstQueryUs": 177.6,
+          "CloseUs": 46.3,
+          "TotalUs": 366.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 17,
+          "OpenUs": 173.9,
+          "FirstQueryUs": 190.6,
+          "CloseUs": 51.2,
+          "TotalUs": 415.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 18,
+          "OpenUs": 192.9,
+          "FirstQueryUs": 191.9,
+          "CloseUs": 55.1,
+          "TotalUs": 439.9,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 19,
+          "OpenUs": 156.5,
+          "FirstQueryUs": 187,
+          "CloseUs": 50.5,
+          "TotalUs": 394,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 20,
+          "OpenUs": 149.2,
+          "FirstQueryUs": 184.7,
+          "CloseUs": 48.1,
+          "TotalUs": 382,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 21,
+          "OpenUs": 215.1,
+          "FirstQueryUs": 203.7,
+          "CloseUs": 52,
+          "TotalUs": 470.8,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 22,
+          "OpenUs": 143.9,
+          "FirstQueryUs": 179.4,
+          "CloseUs": 46.8,
+          "TotalUs": 370.1,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 23,
+          "OpenUs": 153.6,
+          "FirstQueryUs": 178.1,
+          "CloseUs": 47.5,
+          "TotalUs": 379.2,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 24,
+          "OpenUs": 145.4,
+          "FirstQueryUs": 188.1,
+          "CloseUs": 48.5,
+          "TotalUs": 382,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 25,
+          "OpenUs": 149.4,
+          "FirstQueryUs": 178.9,
+          "CloseUs": 46.1,
+          "TotalUs": 374.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 26,
+          "OpenUs": 185.9,
+          "FirstQueryUs": 190.6,
+          "CloseUs": 51.2,
+          "TotalUs": 427.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 27,
+          "OpenUs": 154.4,
+          "FirstQueryUs": 182.1,
+          "CloseUs": 48.2,
+          "TotalUs": 384.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 28,
+          "OpenUs": 143.8,
+          "FirstQueryUs": 188.3,
+          "CloseUs": 47.5,
+          "TotalUs": 379.6,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 29,
+          "OpenUs": 158.5,
+          "FirstQueryUs": 181.6,
+          "CloseUs": 48.3,
+          "TotalUs": 388.4,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        },
+        {
+          "Round": 30,
+          "OpenUs": 449.4,
+          "FirstQueryUs": 214.1,
+          "CloseUs": 54.2,
+          "TotalUs": 717.7,
+          "CpuMs": 0,
+          "AllocationBytes": 161216
+        }
+      ]
+    ]
+  },
+  "NativeFormat": [
+    {
+      "Writer": "before",
+      "Reader": "after",
+      "KVRows": 20000,
+      "SQLRows": 2000,
+      "LazyAndFullVerification": true,
+      "Passed": true
+    },
+    {
+      "Writer": "after",
+      "Reader": "before",
+      "KVRows": 20000,
+      "SQLRows": 2000,
+      "LazyAndFullVerification": true,
+      "Passed": true
+    }
+  ],
+  "Validation": {
+    "Jit": {
+      "SQLite": "3.54.1",
+      "SQLiteSha256": "4B59D3CDED9DC1608544160F3B4B10AC974C6AC0D6FFC23064E5F4C8DBD05AEA",
+      "ManagedSQLiteGroups": 11,
+      "SQLiteFileCases": 66,
+      "SortQueries": 160,
+      "ExtendedQueries": 298,
+      "AdditionalSQLCases": 175,
+      "SqlJsonJoinQueries": 134,
+      "SoakOperations": 100000,
+      "SoakFinalRows": 50477,
+      "SoakConcurrentReads": 500450
+    },
+    "NativeAot": {
+      "RID": "win-x64",
+      "SDK": "10.0.402",
+      "RuntimeVersion": "10.0.13",
+      "AotFeatureGroups": 7,
+      "AotDifferentialQueries": 298,
+      "AotWarnings": 0
+    },
+    "HardwareIntrinsicsDisabled": {
+      "ComparedCrcLengthsBytes": [
+        16,
+        64,
+        256,
+        4096,
+        65536,
+        1048576
+      ],
+      "ReadBaselineNativeDatabase": true,
+      "SQLite": "3.53.4",
+      "SQLiteSha256": "1A8F7B1BEB05143347CD5CC68D6BCE52AB86C535743D6863B35209726DC3258E",
+      "ManagedSQLiteGroups": 11,
+      "SQLiteFileCases": 66
+    },
+    "PythonSQLiteFileExchange": {
+      "SQLite": "3.49.1",
+      "Cases": [
+        {
+          "PageBytes": 512,
+          "Encoding": "UTF-8",
+          "Passed": true
+        },
+        {
+          "PageBytes": 4096,
+          "Encoding": "UTF-16le",
+          "Passed": true
+        },
+        {
+          "PageBytes": 32768,
+          "Encoding": "UTF-16be",
+          "Passed": true
+        }
+      ]
+    }
+  }
+}

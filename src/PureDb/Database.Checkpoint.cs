@@ -43,7 +43,7 @@ public sealed partial class Database
     /// <param name="length">当前数据文件的已提交长度，单位为字节。</param>
     private void TryLoadCheckpoint(long length)
     {
-        var index = DiskIndex.Open(_path + ".pidx", _generation, length, File.GetLastWriteTimeUtc(_path).Ticks);
+        var index = DiskIndex.Open(_path + ".pidx", _generation, length, File.GetLastWriteTimeUtc(_handle).Ticks);
         if (index is null)
             return;
         var bytes = index.Metadata.AsSpan();
@@ -83,7 +83,7 @@ public sealed partial class Database
         var entries = _primary.Range(long.MinValue, long.MaxValue)
             .Select(pair => new DiskIndex.Item(pair.Key, pair.Value.Key, pair.Value.Offset, pair.Value.Length, pair.Value.Crc));
         string path = _path + ".pidx";
-        DiskIndex.Write(path, _generation, _scanOffset, File.GetLastWriteTimeUtc(_path).Ticks, metadata, _primary.Count, entries);
+        DiskIndex.Write(path, _generation, _scanOffset, File.GetLastWriteTimeUtc(_handle).Ticks, metadata, _primary.Count, entries);
         MaintenanceStage?.Invoke("checkpoint-index-synced");
         // 仅在新检查点完整写入并验证头部后切换基索引。失败时保留原有内存状态，
         // 数据日志仍是恢复依据；切换发生在写锁内，不与读取器共享可变增量。
@@ -166,23 +166,8 @@ public sealed partial class Database
     public void VerifyIntegrity(CancellationToken cancellationToken = default)
     {
         using var lease = new ReadLease(this);
-        long offset = HeaderSize;
-        while (offset < _scanOffset)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var h = new byte[FrameHeader];
-            ReadAt(_handle, h, offset);
-            int size = BinaryPrimitives.ReadInt32LittleEndian(h);
-            if (size < 4 || size > MaxFrame || BinaryPrimitives.ReadInt32LittleEndian(h.AsSpan(8)) != ~size || size > _scanOffset - offset - FrameHeader)
-                throw new InvalidDataException("Invalid transaction frame.");
-            var frame = new byte[FrameHeader + size];
-            h.CopyTo(frame, 0);
-            ReadAt(_handle, frame.AsSpan(FrameHeader), offset + FrameHeader);
-            if (Crc32.Compute(frame.AsSpan(FrameHeader)) != BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4)))
-                throw new InvalidDataException($"Checksum mismatch at {offset}.");
-            ValidateFrame(frame);
-            offset += frame.Length;
-        }
+        if (ScanFrames(HeaderSize, _scanOffset, replay: false, cancellationToken) != _scanOffset)
+            throw new InvalidDataException("Truncated frame in the committed log.");
     }
 
     /// <summary>将不可变磁盘索引与内存增量合并的主索引，热点页中的校验状态通过原子标记发布。</summary>
@@ -265,6 +250,11 @@ public sealed partial class Database
                 return change.HasValue;
             }
 
+            if (_base is null)
+            {
+                value = default;
+                return false;
+            }
             var hot = FindHot(id >> 8);
             if (hot is not null)
             {
@@ -349,53 +339,57 @@ public sealed partial class Database
                 }
         }
 
-        /// <summary>按记录 ID 读取或更新主索引中的当前索引项。</summary>
+        /// <summary>按记录 ID 读取主索引中的当前索引项。</summary>
         /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
-        public Entry this[long id]
+        public Entry this[long id] => TryGetValue(id, out var entry) ? entry : throw new KeyNotFoundException();
+
+        /// <summary>写入索引项并取回原值，纯内存索引只探测一次字典。</summary>
+        /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
+        /// <param name="entry">已定位记录的日志偏移、长度、索引键及 CRC 信息。</param>
+        /// <param name="previous">存在时返回被覆盖的索引项。</param>
+        /// <returns>是否覆盖已有记录。</returns>
+        public bool Set(long id, Entry entry, out Entry previous)
         {
-            get => TryGetValue(id, out var entry) ? entry : throw new KeyNotFoundException();
-            set
+            bool existed;
+            if (_base is null)
             {
-                if (!TryGetValue(id, out _))
-                    _count++;
-                _changes[id] = value;
+                // 无磁盘基索引时删除会移除键，字典中没有墓碑。
+                ref var slot = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(_changes, id, out existed);
+                previous = slot.GetValueOrDefault();
+                slot = entry;
+                if (!existed)
+                    _sortedChanges = null;
+            }
+            else
+            {
+                existed = TryGetValue(id, out previous);
+                _changes[id] = entry;
                 _sortedChanges = null;
             }
-        }
-
-        /// <summary>向主索引加入一个记录 ID 与日志索引项。</summary>
-        /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
-        /// <param name="entry">已定位记录的日志偏移、长度、索引键及 CRC 信息。</param>
-        public void Add(long id, Entry entry) => this[id] = entry;
-        /// <summary>在已知记录是否存在的前提下更新索引，减少重复查找。</summary>
-        /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
-        /// <param name="entry">已定位记录的日志偏移、长度、索引键及 CRC 信息。</param>
-        /// <param name="existed">调用方是否已确认该记录原本存在。</param>
-        public void SetKnown(long id, Entry entry, bool existed)
-        {
             if (!existed)
                 _count++;
-            _changes[id] = entry;
-            _sortedChanges = null;
-        }
-
-        /// <summary>删除已知存在的记录 ID 并更新计数。</summary>
-        /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
-        public void RemoveKnown(long id)
-        {
-            _changes[id] = null;
-            _sortedChanges = null;
-            _count--;
+            return existed;
         }
 
         /// <summary>删除指定记录 ID；保留必要的增量墓碑以遮蔽磁盘旧项。</summary>
         /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
-        /// <returns>匹配、校验或操作成功时为 true，否则为 false；具体条件见方法说明。</returns>
-        public bool Remove(long id)
+        /// <param name="previous">存在时返回被删除的索引项。</param>
+        /// <returns>是否删除已有记录。</returns>
+        public bool Remove(long id, out Entry previous)
         {
-            if (!TryGetValue(id, out _))
-                return false;
-            _changes[id] = null;
+            if (_base is null)
+            {
+                bool existed = _changes.Remove(id, out var removed);
+                previous = removed.GetValueOrDefault();
+                if (!existed)
+                    return false;
+            }
+            else
+            {
+                if (!TryGetValue(id, out previous))
+                    return false;
+                _changes[id] = null;
+            }
             _sortedChanges = null;
             _count--;
             return true;

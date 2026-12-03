@@ -232,6 +232,8 @@ flowchart TD
 
 主索引由分页持久化检查点、内存增量与有界热点页组成。有效检查点存在时，打开只读元数据，再恢复检查点之后的日志尾部；检查点缺失或失效则扫描重建。数据库变大不要求每次都加载全部数据，但恢复尾部、重建和完整校验仍可能与数据量相关。整数 SQL 索引也以页为单位延迟读取。
 
+原生工作库保留独立索引和协调文件。备份或分发时，`db.Backup("copy.pdb")` 生成一个可独立恢复的文件。10 万行下的重开、范围查询、内嵌索引实验和备份成本见[原生存储性能报告](docs/NATIVE-STORAGE-PERFORMANCE.md)。
+
 默认按访问验证索引页和数据值的 CRC。覆盖索引只访问索引时，不会同时扫描未请求的数据负载；`VerifyOnOpen` / `VerifyIntegrity` 用于完整校验。校验和用于发现损坏，不等同于纠错。
 
 源码：[原生引擎](src/PureDb/Database.cs)、[主索引与检查点](src/PureDb/Database.Checkpoint.cs)、[分页索引](src/PureDb/DiskIndex.cs)。

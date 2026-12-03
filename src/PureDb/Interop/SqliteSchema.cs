@@ -18,6 +18,38 @@ internal static class SqliteSchema
         catch (SqlException error) { throw new NotSupportedException("Unsupported SQLite schema syntax.", error); }
     }
 
+    /// <summary>还原表记录中的整数主键，以及 SQLite 加列前写入的旧行所省略的尾部常量。</summary>
+    /// <param name="record">表页中解码出的行标识及物理列值。</param>
+    /// <param name="columns">模式中按存储顺序排列的列。</param>
+    /// <param name="primary">作为 rowid 别名的整数主键列序号。</param>
+    /// <returns>与当前模式等宽的行；物理行已完整时复用其独占数组。</returns>
+    internal static object?[] TableValues(SqliteFileReader.Row record, List<SqlColumn> columns, int primary)
+    {
+        var values = record.Values;
+        int stored = values.Length;
+        if (stored > columns.Count)
+            throw new InvalidDataException("SQLite record has more columns than its schema.");
+        if (stored < columns.Count)
+        {
+            Array.Resize(ref values, columns.Count);
+            for (int i = stored; i < values.Length; i++)
+            {
+                var expression = columns[i].Default;
+                values[i] = expression switch
+                {
+                    null => null,
+                    { Op: "literal" } => expression.Value,
+                    { Op: "negate", Args: [{ Op: "literal", Value: long or double }] } => SqlNumeric.Negate(expression.Args[0].Value!),
+                    _ => throw new NotSupportedException("An omitted SQLite column requires a literal default: " + columns[i].Name)
+                };
+            }
+        }
+        if (values[primary] is not null && !Equals(values[primary], record.Id))
+            throw new NotSupportedException("INTEGER PRIMARY KEY must alias rowid.");
+        values[primary] = SqlIntegerBoxes.Get(record.Id);
+        return values;
+    }
+
     /// <summary>引用标识符，保留名称中的空格、引号和非 ASCII 字符。</summary>
     /// <param name="name">模式对象或列名。</param>
     /// <returns>可安全嵌入模式 SQL 的双引号标识符。</returns>

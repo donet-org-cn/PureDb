@@ -126,6 +126,17 @@ internal interface ISqlSnapshot
     /// <param name="tableId">表在模式目录中的内部 ID。</param>
     /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
     IEnumerable<DiskIndex.Item> TableEntries(int tableId);
+    /// <summary>遍历表内索引项及已校验的行字节，访问器可提前终止。</summary>
+    /// <param name="tableId">要扫描的表标识。</param>
+    /// <param name="visit">仅在本次调用期间读取行字节，返回 false 时停止扫描。</param>
+    /// <returns>完整扫描后返回 true，访问器提前停止时返回 false。</returns>
+    bool VisitTableValues(int tableId, Func<DiskIndex.Item, ReadOnlySpan<byte>, bool> visit)
+    {
+        foreach (var item in TableEntries(tableId))
+            if (!visit(item, IndexValue(item)))
+                return false;
+        return true;
+    }
     /// <summary>按原生记录 ID 的闭区间枚举指定表的索引项。</summary>
     /// <param name="tableId">表在模式目录中的内部 ID。</param>
     /// <param name="min">查询闭区间的下界，包含该值。</param>

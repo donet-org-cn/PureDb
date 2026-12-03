@@ -19,7 +19,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
     private SqliteFileReader _reader = null!;
     private SqlCatalog _catalog = new();
     private byte[] _catalogBytes = [];
-    private readonly Dictionary<int, long> _roots = [];
+    private readonly Dictionary<int, (SqlTable Table, long Page)> _roots = [];
     private readonly Dictionary<string, uint> _indexRoots = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, int> _counts = [];
     private long _version, _lastId = long.MinValue;
@@ -150,7 +150,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             };
             SqliteSchema.AddUniqueConstraints(table, create.UniqueColumns);
             catalog.Tables.Add(table);
-            _roots.Add(table.Id, (long)item[3]!);
+            _roots.Add(table.Id, (table, (long)item[3]!));
         }
 
         foreach (var item in schema.Where(r => (string)r[0]! == "index"))
@@ -234,7 +234,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             var catalog = changes.TryGetValue(-1, out var c) ? SqlAst.Load(c.Value.ToArray()) : _catalog;
             if (catalog.Tables.Any(t => t.Columns.Any(column => column.Type == "JSONB")))
                 throw new NotSupportedException("Native SQLite JSONB is not implemented in phase 1; use JSON text columns.");
-            string temp = Temp();
+            string? temp = null;
             try
             {
                 if (_options.EnableIncrementalUpdates && TryIncremental(changes, token, out var pages))
@@ -245,6 +245,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
                 }
                 else
                 {
+                    temp = Temp();
                     var overlay = new Overlay(this, changes);
                     SqlDatabase.WriteSqliteSnapshot(overlay, catalog, temp, token, unchecked(_reader.ChangeCounter + 1), unchecked(_reader.SchemaCookie + 1), _reader.UserVersion, _reader.ApplicationId, _reader.PageSize, _reader.TextEncoding);
                     token.ThrowIfCancellationRequested();
@@ -271,7 +272,8 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             }
             finally
             {
-                File.Delete(temp);
+                if (temp is not null)
+                    File.Delete(temp);
             }
 
             return ValueTask.FromResult(result.Affected);
@@ -295,12 +297,13 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
         // 扩展模式先走完整镜像提交，不能让尚未覆盖的复合键或触发器绕过索引维护。
         if (_catalog.Views.Count > 0 || _catalog.Triggers.Count > 0 || _catalog.Tables.Any(t => t.ForeignKeys.Count > 0 || t.Checks.Count > 0 || t.Indexes.Any(i => i.Expression?.Op == "composite" || i.Descending?.Any(d => d) == true)))
             return false;
+        Dictionary<SqlIndex, Func<object?[], object?>>? expressions = null;
         foreach (var mutation in changes.Values)
         {
             token.ThrowIfCancellationRequested();
             if (mutation.IsDelete || mutation.Id < 0)
                 return false;
-            var table = _catalog.Tables.Single(t => t.Id == mutation.IndexKey);
+            var (table, rootPage) = _roots[checked((int)mutation.IndexKey)];
             var existing = ValueMemory(mutation.Id);
             if (existing.IsEmpty)
                 return false;
@@ -311,10 +314,25 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
                     return false;
             foreach (var index in table.Indexes)
             {
-                var binding = new SqlBinding();
-                binding.Add(table, table.Name);
-                var get = binding.Bind(index.Expression ?? new Expr("column", index.Column), new Dictionary<string, object?>());
-                object? oldKey = get(before), newKey = get(after);
+                object? oldKey, newKey;
+                if (index.Expression is null)
+                {
+                    int column = table.Column(index.Column);
+                    oldKey = before[column];
+                    newKey = after[column];
+                }
+                else
+                {
+                    expressions ??= [];
+                    if (!expressions.TryGetValue(index, out var get))
+                    {
+                        var binding = new SqlBinding();
+                        binding.Add(table, table.Name);
+                        expressions[index] = get = binding.Bind(index.Expression, SqlDatabase.EmptyParameters);
+                    }
+                    oldKey = get(before);
+                    newKey = get(after);
+                }
                 if (!SqlValueComparer.Instance.Equals(oldKey, newKey))
                 {
                     if (index.Unique || index.Expression is not null || oldKey is not long oldInteger || newKey is not long newInteger || !editor.TryReplaceIntegerIndex(_indexRoots[index.Name], oldInteger, newInteger, mutation.Id & ((1L << 40) - 1)))
@@ -323,7 +341,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             }
 
             after[table.Primary] = null;
-            if (!editor.TryReplace(checked((uint)_roots[table.Id]), mutation.Id & ((1L << 40) - 1), SqliteRecord.Encode(after)))
+            if (!editor.TryReplace(checked((uint)rootPage), mutation.Id & ((1L << 40) - 1), SqliteRecord.Encode(after)))
                 return false;
         }
 
@@ -337,12 +355,9 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
     /// <returns>本次编码或复制得到的字节数组。</returns>
     private byte[] Encode(SqlTable table, SqliteFileReader.Row row)
     {
-        if (row.Id < 0 || row.Id >= 1L << 40 || row.Values.Length != table.Columns.Count)
-            throw new NotSupportedException("Phase 1 requires nonnegative INTEGER PRIMARY KEY below 2^40 and no omitted/default columns.");
-        var values = row.Values;
-        if (values[table.Primary] is not null && !Equals(values[table.Primary], row.Id))
-            throw new NotSupportedException("INTEGER PRIMARY KEY must alias rowid.");
-        values[table.Primary] = row.Id;
+        if (row.Id < 0 || row.Id >= 1L << 40)
+            throw new NotSupportedException("Phase 1 requires nonnegative INTEGER PRIMARY KEY below 2^40.");
+        var values = SqliteSchema.TableValues(row, table.Columns, table.Primary);
         for (int i = 0; i < values.Length; i++)
         {
             var column = table.Columns[i];
@@ -400,10 +415,10 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
     {
         if (key == -1)
             return 1;
-        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out long root))
+        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out var root))
             return 0;
         if (!_counts.TryGetValue((int)key, out int count))
-            _counts[(int)key] = count = checked((int)_reader.Count(root));
+            _counts[(int)key] = count = checked((int)_reader.Count(root.Page));
         return count;
     }
 
@@ -421,13 +436,12 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             yield break;
         }
 
-        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out long root))
+        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out var root))
             yield break;
-        var table = _catalog.Tables.Single(t => t.Id == key);
-        foreach (var row in _reader.Table(root))
+        foreach (var row in _reader.Table(root.Page))
         {
+            _lastValue = Encode(root.Table, row);
             _lastId = (key << 40) | row.Id;
-            _lastValue = Encode(table, row);
             yield return _lastId;
         }
     }
@@ -442,13 +456,13 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
         if (_lastId == id && _lastValue is not null)
             return _lastValue;
         long key = id >> 40;
-        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out long root))
+        if (key <= 0 || key > int.MaxValue || !_roots.TryGetValue((int)key, out var root))
             return default;
-        var row = _reader.Seek(root, id & ((1L << 40) - 1));
+        var row = _reader.Seek(root.Page, id & ((1L << 40) - 1));
         if (row is null)
             return default;
+        _lastValue = Encode(root.Table, row);
         _lastId = id;
-        _lastValue = Encode(_catalog.Tables.Single(t => t.Id == key), row);
         return _lastValue;
     }
 
@@ -456,6 +470,10 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
     /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
     /// <returns>受当前读取保护期约束的只读字节片段。</returns>
     public ReadOnlySpan<byte> Value(long id) => ValueMemory(id).Span;
+    /// <summary>检查记录是否存在，复用已验证的行缓存。</summary>
+    /// <param name="id">待定位的原生组合记录 ID。</param>
+    /// <returns>目录或表中存在对应记录时返回 true。</returns>
+    public bool Contains(long id) => !ValueMemory(id).IsEmpty;
     /// <summary>按记录 ID 读取独立记录；不存在时返回 null。</summary>
     /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>

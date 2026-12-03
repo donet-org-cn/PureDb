@@ -118,8 +118,51 @@ await Test("unsupported WAL, aliases, native JSONB and dynamic values fail safel
         await Reject<NotSupportedException>(()=>Task.Run(()=>{using var db=Open(path);}));Check(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),"unsupported open changed main");
     }
     string dynamicPath=NewPath("dynamic");Seed(dynamicPath);using(var native=new Sqlite(dynamicPath,Durability.Full,configure:false))native.Exec("UPDATE t SET k='text' WHERE id=2");
-    byte[] before=SHA256.HashData(File.ReadAllBytes(dynamicPath));using(var db=Open(dynamicPath))await Reject<NotSupportedException>(async()=>await db.ExecuteAsync("UPDATE t SET k=12 WHERE id=1"));
+    byte[] before=SHA256.HashData(File.ReadAllBytes(dynamicPath));
+    using(var db=Open(dynamicPath))
+    {
+        Check(Equals(db.Query("SELECT k FROM t WHERE id=1").Rows[0][0], 10L), "prime valid row cache");
+        for (int attempt = 0; attempt < 2; attempt++)
+            await Reject<NotSupportedException>(() => Task.FromResult(db.Query("SELECT k FROM t WHERE id=2")));
+        await Reject<NotSupportedException>(async()=>await db.ExecuteAsync("UPDATE t SET k=12 WHERE id=1"));
+    }
     Check(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(dynamicPath))),"failed rewrite changed main");
+});
+await Test("SQLite ADD COLUMN short records survive import, updates and rewrite", async () =>
+{
+    string path = NewPath("short-records");
+    using (var native = new Sqlite(path, Durability.Full, configure: false))
+        native.Exec("CREATE TABLE t(label TEXT,id INTEGER PRIMARY KEY);INSERT INTO t VALUES('old',1);" +
+            "ALTER TABLE t ADD COLUMN n INTEGER NOT NULL DEFAULT -7;INSERT INTO t VALUES('partial',2,42);" +
+            "ALTER TABLE t ADD COLUMN b BLOB DEFAULT X'CAFE';ALTER TABLE t ADD COLUMN s TEXT DEFAULT '中文';" +
+            "ALTER TABLE t ADD COLUMN r REAL DEFAULT 1.5;ALTER TABLE t ADD COLUMN optional TEXT;" +
+            "INSERT INTO t VALUES('explicit',3,0,NULL,NULL,NULL,'set');CREATE INDEX ix ON t(n)");
+    const string query = "SELECT id,n,hex(b),s,r,optional FROM t ORDER BY id";
+    var expected = new List<object?[]>();
+    using (var native = new Sqlite(path, Durability.Full, configure: false))
+    using (var read = native.Prepare(query))
+        while (read.Step()) expected.Add(read.Values());
+
+    string imported = path + ".pdb";
+    await SqlDatabase.ImportSqliteAsync(path, imported);
+    void CheckRows(SqlDatabase db)
+    {
+        var rows = db.Query(query).Rows;
+        Check(rows.Count == expected.Count && rows.Zip(expected).All(pair => pair.First.SequenceEqual(pair.Second)), "short record differs from SQLite");
+    }
+    using (var db = new SqlDatabase(imported)) CheckRows(db);
+    using (var db = Open(path, new() { EnableIncrementalUpdates = true }))
+    {
+        CheckRows(db);
+        await db.ExecuteAsync("UPDATE t SET label='rewritten' WHERE id=1");
+    }
+    using (var native = new Sqlite(path, Durability.Full, configure: false))
+    {
+        Check(Equals(Scalar(native, "PRAGMA integrity_check"), "ok"), "rewritten short record index");
+        using var read = native.Prepare(query);
+        foreach (var row in expected) Check(read.Step() && read.Values().SequenceEqual(row), "defaults or explicit NULL changed on rewrite");
+        Check(!read.Step() && Equals(Scalar(native, "SELECT label FROM t WHERE id=1"), "rewritten"), "update lost after rewrite");
+    }
 });
 await Test("process kill at five commit boundaries, managed and original SQLite recovery", async () =>
 {

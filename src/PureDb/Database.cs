@@ -229,8 +229,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         }
 
         // 命名互斥量覆盖文件替换和标记发布；中途崩溃会使锁被遗弃，迫使下次重新解析文件路径。
-        // 即使协调标记未变化，写入方也检查真实日志。观察其他进程追加的尾部前先丢弃旧预读缓存；
-        // 同一次恢复内保留预读缓存，将零碎的帧读取合并。
+        // 写入方仍检查真实日志长度，恢复使用定位读取并重新设置追加游标。
         _file.Flush(false);
         if (!sameFile)
         {
@@ -241,10 +240,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         else
         {
             long length = _file.Length;
-            if (length != _scanOffset)
-                ReplaySharedTail(length);
-            else
-                _file.Position = _scanOffset;
+            ReplayTail(length);
             PublishCoordination();
             return;
         }
@@ -254,27 +250,50 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         PublishCoordination();
     }
 
-    /// <summary>在文件代次已确认且持有进程锁时，只重放新增日志，避免每次追赶预读整块文件头。</summary>
-    /// <param name = "length">在进程锁内读取的实际数据文件长度；协调戳不作为恢复真值。</param>
-    private void ReplaySharedTail(long length)
+    /// <summary>在写入保护期内从已恢复位置继续重放，只截去未写完的尾帧。</summary>
+    /// <param name="length">当前已打开的数据文件长度。</param>
+    private void ReplayTail(long length)
     {
         if (length < _scanOffset)
             throw new InvalidDataException("Committed database prefix was truncated.");
-        if (length == _scanOffset)
-            return;
-        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent((int)Math.Min(65536, Math.Max(FrameHeader, length - _scanOffset)));
-        long offset = _scanOffset;
+        long end = length == _scanOffset ? length : ScanFrames(_scanOffset, length, replay: true);
+        if (end != length)
+        {
+            _file.SetLength(end);
+            _file.Flush(true);
+        }
+        _file.Position = _scanOffset = end;
+    }
+
+    /// <summary>顺序读取并验证完整事务帧。恢复时更新索引，完整性检查时只读且不移动写入游标。</summary>
+    /// <param name="offset">首个待检查帧的绝对文件偏移。</param>
+    /// <param name="length">本次快照的结束位置。</param>
+    /// <param name="replay">是否向索引应用已经验证的事务。</param>
+    /// <param name="cancellationToken">在帧边界检查的取消信号。</param>
+    /// <returns>最后一个完整事务之后的偏移；未完成的尾帧由调用方处理。</returns>
+    private long ScanFrames(long offset, long length, bool replay, CancellationToken cancellationToken = default)
+    {
+        if (length - offset < FrameHeader)
+            return offset;
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent((int)Math.Min(65536, length - offset));
+        byte[]? large = null;
         int position = 0, available = 0;
+        void FillWindow()
+        {
+            int remaining = available - position;
+            buffer.AsSpan(position, remaining).CopyTo(buffer);
+            available = (int)Math.Min(buffer.Length, length - offset);
+            ReadAt(_handle, buffer.AsSpan(remaining, available - remaining), offset + remaining);
+            position = 0;
+        }
+
         try
         {
             while (length - offset >= FrameHeader)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (available - position < FrameHeader)
-                {
-                    available = (int)Math.Min(buffer.Length, length - offset);
-                    position = 0;
-                    ReadAt(_handle, buffer.AsSpan(0, available), offset);
-                }
+                    FillWindow();
 
                 var header = buffer.AsSpan(position, FrameHeader);
                 int size = BinaryPrimitives.ReadInt32LittleEndian(header);
@@ -287,38 +306,31 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                 if (total <= buffer.Length)
                 {
                     if (available - position < total)
-                    {
-                        available = (int)Math.Min(buffer.Length, length - offset);
-                        position = 0;
-                        ReadAt(_handle, buffer.AsSpan(0, available), offset);
-                    }
+                        FillWindow();
 
                     frame = buffer.AsSpan(position, total);
                     position += total;
                 }
                 else
                 {
-                    var large = GC.AllocateUninitializedArray<byte>(total);
-                    ReadAt(_handle, large, offset);
-                    frame = large;
+                    if (large is null || large.Length < total)
+                        large = GC.AllocateUninitializedArray<byte>(total);
+                    int prefix = available - position;
+                    buffer.AsSpan(position, prefix).CopyTo(large);
+                    ReadAt(_handle, large.AsSpan(prefix, total - prefix), offset + prefix);
+                    frame = large.AsSpan(0, total);
                     available = position = 0;
                 }
 
                 if (Crc32.Compute(frame[FrameHeader..]) != BinaryPrimitives.ReadUInt32LittleEndian(frame[4..]))
                     throw new InvalidDataException($"Checksum mismatch at {offset}; refusing silent data loss.");
                 ValidateFrame(frame);
-                Apply(frame, offset);
+                if (replay)
+                    Apply(frame, offset);
                 offset += total;
             }
 
-            if (offset != length)
-            {
-                _file.SetLength(offset);
-                _file.Flush(true);
-            }
-
-            _file.Position = offset;
-            _scanOffset = offset;
+            return offset;
         }
         finally
         {
@@ -436,7 +448,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         /// <summary>当前快照可见的数据文件提交长度。</summary>
         public long Length => db._scanOffset;
         /// <summary>当前数据文件的修改时间戳。</summary>
-        public long SourceTime => File.GetLastWriteTimeUtc(db._path).Ticks;
+        public long SourceTime => File.GetLastWriteTimeUtc(db._handle).Ticks;
 
         /// <summary>取得指定记录对应的日志位置及校验信息。</summary>
         /// <param name = "id">原生记录 ID 或受支持的整数主键。</param>
@@ -453,15 +465,70 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         /// <returns>受当前读取保护期约束的只读字节片段。</returns>
         public ReadOnlySpan<byte> IndexValue(DiskIndex.Item entry)
         {
-            if (entry.Offset < HeaderSize || entry.Length < 0 || entry.Offset > db._scanOffset - entry.Length)
-                throw new InvalidDataException("Invalid persistent record address.");
+            ValidateAddress(entry);
             return db.ReadValue(new(0, entry.Offset, entry.Length, entry.Crc, true));
         }
 
         /// <summary>读取索引项对应的只读记录内存，供 SQL 缓存在版本约束下使用。</summary>
         /// <param name = "entry">已定位的日志索引项，包含偏移、长度及校验和。</param>
         /// <returns>只读字节内存；不得修改，且必须遵守所属存储的生命周期。</returns>
-        public ReadOnlyMemory<byte> IndexMemory(DiskIndex.Item entry) => db.ReadMemory(new(0, entry.Offset, entry.Length, entry.Crc, true), entry.Id);
+        public ReadOnlyMemory<byte> IndexMemory(DiskIndex.Item entry)
+        {
+            ValidateAddress(entry);
+            return db.ReadMemory(new(0, entry.Offset, entry.Length, entry.Crc, true), entry.Id);
+        }
+
+        /// <summary>确保索引指向当前快照的完整已提交值。</summary>
+        /// <param name="entry">从主索引或范围索引读取的记录位置。</param>
+        private void ValidateAddress(DiskIndex.Item entry)
+        {
+            if (entry.Offset < HeaderSize || entry.Length < 0 || entry.Offset > db._scanOffset - entry.Length)
+                throw new InvalidDataException("Invalid persistent record address.");
+        }
+
+        /// <summary>按主键建索引时合并相邻日志行的读取。分散或超大值沿用按记录定位的路径。</summary>
+        /// <param name="tableId">当前扫描的表标识。</param>
+        /// <param name="visit">处理一个索引项及其已校验的行内容，返回 false 时终止。</param>
+        /// <returns>是否已遍历整张表。</returns>
+        public bool VisitTableValues(int tableId, Func<DiskIndex.Item, ReadOnlySpan<byte>, bool> visit)
+        {
+            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent((int)Math.Min(65536, db._scanOffset));
+            long start = 0, end = 0, previousEnd = -1;
+            try
+            {
+                foreach (var item in TableEntries(tableId))
+                {
+                    ValidateAddress(item);
+                    long next = item.Offset + item.Length;
+                    // 连续操作之间仅隔操作头，跨事务时还多一个帧头和操作数。
+                    bool adjacent = previousEnd >= 0 && item.Offset >= previousEnd && item.Offset - previousEnd <= OpHeader + FrameHeader + 4;
+                    previousEnd = next;
+                    if (item.Offset < start || next > end)
+                    {
+                        if (!adjacent || item.Length > buffer.Length)
+                        {
+                            if (!visit(item, IndexValue(item)))
+                                return false;
+                            continue;
+                        }
+                        start = item.Offset;
+                        int count = (int)Math.Min(buffer.Length, db._scanOffset - start);
+                        ReadAt(db._handle, buffer.AsSpan(0, count), start);
+                        end = start + count;
+                    }
+                    var bytes = buffer.AsSpan((int)(item.Offset - start), item.Length);
+                    if (Crc32.Compute(bytes) != item.Crc)
+                        throw new InvalidDataException($"Value checksum mismatch at {item.Offset}.");
+                    if (!visit(item, bytes))
+                        return false;
+                }
+                return true;
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
         /// <summary>按原生记录 ID 枚举指定表的索引项。</summary>
         /// <param name = "tableId">表在模式目录中的内部 ID。</param>
         /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
@@ -631,27 +698,34 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
     /// <param name = "id">原生记录 ID 或受支持的整数主键。</param>
     /// <param name = "e">已定位记录的日志偏移、长度、索引键及 CRC 信息。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    private DbRecord ReadRecord(long id, Entry e)
+    private DbRecord ReadRecord(long id, Entry e) => new(id, e.Key, CopyValue(e, id));
+
+    /// <summary>复制整个值并按需校验，超出页缓存预算的值直接一次读入目标数组。</summary>
+    /// <param name="e">已提交值的位置、长度和校验信息。</param>
+    /// <param name="id">已知时传入记录 ID，以复用热点索引中的校验标记。</param>
+    /// <returns>调用方独占的值副本。</returns>
+    private byte[] CopyValue(Entry e, long? id)
     {
-        var value = new byte[e.Length];
-        long offset = e.Offset;
-        int copied = 0;
-        while (copied < value.Length)
+        var value = GC.AllocateUninitializedArray<byte>(e.Length);
+        if (_options.CacheBytes < PageSize || value.Length > _options.CacheBytes)
+            ReadAt(ReadHandle(), value, e.Offset);
+        else
         {
-            long page = offset / PageSize;
-            int within = (int)(offset % PageSize), count = Math.Min(PageSize - within, value.Length - copied);
             // 已缓存的尾页前缀保持不可变；追加记录发布后才请求更长前缀，
             // 读取器不会把尚未提交的尾部字节放入缓存。
-            if (_options.CacheBytes >= PageSize)
+            int copied = 0;
+            while (copied < value.Length)
+            {
+                long offset = e.Offset + copied;
+                long page = offset / PageSize;
+                int within = (int)(offset % PageSize), count = Math.Min(PageSize - within, value.Length - copied);
                 Page(page, within + count).AsSpan(within, count).CopyTo(value.AsSpan(copied));
-            else
-                ReadAt(ReadHandle(), value.AsSpan(copied, count), offset);
-            copied += count;
-            offset += count;
+                copied += count;
+            }
         }
 
         VerifyValue(e, value, id);
-        return new(id, e.Key, value);
+        return value;
     }
 
     /// <summary>读取记录的只读字节片段并按需校验；片段仅在读取保护期内有效。</summary>
@@ -669,7 +743,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             return value;
         }
 
-        return ReadRecord(id ?? 0, e).Value;
+        return CopyValue(e, id);
     }
 
     /// <summary>取得可缓存的只读记录内存；跨页记录使用独立副本。</summary>
@@ -687,7 +761,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             return value;
         }
 
-        return ReadRecord(id ?? 0, e).Value;
+        return CopyValue(e, id);
     }
 
     /// <summary>原子写入或替换一条记录；返回的任务完成时可确定提交结果。</summary>
@@ -984,7 +1058,10 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             long id = BinaryPrimitives.ReadInt64LittleEndian(frame[p..]);
             long key = BinaryPrimitives.ReadInt64LittleEndian(frame[(p + 8)..]);
             int length = BinaryPrimitives.ReadInt32LittleEndian(frame[(p + 16)..]);
-            bool exists = _primary.TryGetValue(id, out var old);
+            Entry old;
+            bool exists = length < 0
+                ? _primary.Remove(id, out old)
+                : _primary.Set(id, new(key, offset + p + OpHeader, length, Crc32.Compute(frame.Slice(p + OpHeader, length))), out old);
             if (exists && (length < 0 || old.Key != key))
             {
                 _secondary?.Remove((old.Key, id));
@@ -994,7 +1071,6 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
             if (length >= 0)
             {
-                _primary.SetKnown(id, new(key, offset + p + OpHeader, length, Crc32.Compute(frame.Slice(p + OpHeader, length))), exists);
                 if (!exists || old.Key != key)
                 {
                     _secondary?.Add((key, id));
@@ -1003,8 +1079,6 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
                 _keyVersions[key] = _version;
             }
-            else if (exists)
-                _primary.RemoveKnown(id);
             p += OpHeader + Math.Max(0, length);
         }
     }
@@ -1038,7 +1112,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         if (fileLength < HeaderSize)
             throw new InvalidDataException("Incomplete database header.");
         Span<byte> header = stackalloc byte[HeaderSize];
-        _file.ReadExactly(header);
+        ReadAt(_handle, header, 0);
         if (!header[..8].SequenceEqual(Magic) || BinaryPrimitives.ReadInt32LittleEndian(header[8..]) != 1)
             throw new InvalidDataException("Unsupported database format.");
         int generation = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
@@ -1061,37 +1135,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                 TryLoadCheckpoint(fileLength);
         }
 
-        long offset = _scanOffset;
-        _file.Position = offset;
-        while (offset < fileLength)
-        {
-            if (fileLength - offset < FrameHeader)
-                break;
-            byte[] h = new byte[FrameHeader];
-            _file.ReadExactly(h);
-            int length = BinaryPrimitives.ReadInt32LittleEndian(h);
-            if (length < 4 || length > MaxFrame || BinaryPrimitives.ReadInt32LittleEndian(h.AsSpan(8)) != ~length)
-                throw new InvalidDataException($"Invalid frame header at {offset}.");
-            if (fileLength - offset - FrameHeader < length)
-                break;
-            byte[] frame = new byte[FrameHeader + length];
-            h.CopyTo(frame, 0);
-            _file.ReadExactly(frame.AsSpan(FrameHeader));
-            if (Crc32.Compute(frame.AsSpan(FrameHeader)) != BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4)))
-                throw new InvalidDataException($"Checksum mismatch at {offset}; refusing silent data loss.");
-            ValidateFrame(frame);
-            Apply(frame, offset);
-            offset += frame.Length;
-        }
-
-        if (offset != fileLength)
-        {
-            _file.SetLength(offset);
-            _file.Flush(true);
-        }
-
-        _file.Position = offset;
-        _scanOffset = offset;
+        ReplayTail(fileLength);
     }
 
     /// <summary>验证事务帧内操作数量、长度和边界，不允许越过帧结尾。</summary>

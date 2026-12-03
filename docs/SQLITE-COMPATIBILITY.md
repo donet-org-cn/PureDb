@@ -24,7 +24,9 @@ Linux 使用独立进程，显式设置 `new SqliteCompatibilityOptions { LinuxE
 
 以下仍不支持：WAL、auto_vacuum/指针图、非零 reserved bytes、AUTOINCREMENT 和 SQLite 内部统计表、隐式 rowid 表、WITHOUT ROWID、复合主键、任意类型亲和性、COLLATE/部分索引、FTS/RTree/虚拟表、原生 SQLite JSONB 二进制、跨库事务和超级日志、多日志头热日志。普通 SQLite 文件可能使用这些能力，不能据此声称“任意 SQLite 文件可直接打开”。
 
-导入需要外键依赖的父行先存在；循环依赖、子表先于父表的数据及 ALTER TABLE 产生的短物理行可能需要显式迁移。此类导入失败不发布目标文件。JSON 文本可交换；PureDb JSONB 使用自有 PJB1 编码。
+原地读写和离线导入都支持 `ALTER TABLE ... ADD COLUMN` 之前写入的短物理行。读取时只为缺失的尾列补上模式中的字面量默认值，包括带符号数值、文本、BLOB 和 NULL。已经写入行内的 NULL 保留原值。补出的值仍须符合本后端支持的列类型。参见 [SQLite 记录格式](https://www.sqlite.org/fileformat2.html#record_format)。
+
+导入需要外键依赖的父行先存在。循环依赖、子表先于父表的数据可能需要显式迁移。JSON 文本可交换，PureDb JSONB 使用自有 PJB1 编码。
 
 恢复顺序：持独占锁，验证日志完整性，恢复旧页并恢复原始文件长度，再清理日志。提交顺序：刷旧页日志，覆盖主文件页，刷主文件，最后清除日志作为提交点。新增页不需要旧页副本，回滚时按原长度截断；缩小时被截断的旧尾页必须备份。测试在自动生成的数据库上强杀进程，并分别交给 SQLite 和托管实现恢复。它是进程故障注入，不等于真实断电或存储设备故障认证。
 

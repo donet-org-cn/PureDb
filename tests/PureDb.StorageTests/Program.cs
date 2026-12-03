@@ -215,6 +215,40 @@ await Test("bad checkpoint header rebuild, lazy page CRC and strict data integri
         return Task.CompletedTask;
     });
 });
+await Test("read-only log verification preserves the append cursor and rejects incomplete committed frames", async () =>
+{
+    string path = Path.Combine(folder, "verify-cursor.pdb");
+    using (var db = new Database(path, new() { Durability = Durability.Buffered }))
+    {
+        foreach (int length in new[] { 65484, 19, 180000, 100003 })
+            await db.PutAsync(length, 1, new byte[length]);
+        long tail = new FileInfo(path).Length;
+        await db.PutAsync(1, 1, new byte[] { 10 });
+        Parallel.For(0, 8, _ => db.VerifyIntegrity());
+        using (var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            long length = file.Length;
+            var header = new byte[16];
+            file.Position = tail;
+            file.ReadExactly(header);
+            var invalid = header.ToArray();
+            int size = BinaryPrimitives.ReadInt32LittleEndian(invalid) + 1;
+            BinaryPrimitives.WriteInt32LittleEndian(invalid, size);
+            BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(8), ~size);
+            file.Position = tail;
+            file.Write(invalid);
+            file.Flush();
+            await Reject<InvalidDataException>(() => { db.VerifyIntegrity(); return Task.CompletedTask; });
+            Check(file.Length == length, "verification truncated the committed data");
+            file.Position = tail;
+            file.Write(header);
+            file.Flush();
+        }
+        await db.PutAsync(2, 1, new byte[] { 20 });
+    }
+    using var reopened = new Database(path, new() { VerifyOnOpen = true });
+    Check(reopened.Count == 6 && reopened.Get(1)!.Value[0] == 10 && reopened.Get(2)!.Value[0] == 20, "verification moved the writer cursor");
+});
 await Test("persistent SQL ranges, limits, exact numeric bounds, invalidation and shared writers", async () =>
 {
     string path = Path.Combine(folder, "ranges.pdb");
@@ -261,9 +295,40 @@ await Test("persistent SQL ranges, limits, exact numeric bounds, invalidation an
             Durability = Durability.Buffered
         }
     });
-    a.Query("SELECT id FROM t WHERE k=60");
+    await b.ExecuteAsync("CREATE TABLE other(id INTEGER PRIMARY KEY,n INTEGER)");
+    const string existing = "SELECT id FROM t WHERE k=60 ORDER BY k,id";
+    Check(a.Query(existing).Plan.StartsWith("PersistentIndex"), "shared index was not opened");
+    string secondary = path + ".sidx-1-1";
+    long IndexPrefix() => BinaryPrimitives.ReadInt64LittleEndian(File.ReadAllBytes(secondary).AsSpan(16));
+    long originalPrefix = IndexPrefix();
+    await b.ExecuteAsync("INSERT INTO other VALUES(1,7)");
+    Check(a.Query(existing).Rows.Single()[0] is 10L && IndexPrefix() == originalPrefix, "unrelated commit rebuilt the range index");
+    await a.CheckpointAsync();
+    Check(IndexPrefix() == new FileInfo(path).Length, "checkpoint did not publish the current range index");
     await b.ExecuteAsync("UPDATE t SET k=61 WHERE id=10");
     Check(a.Query("SELECT id FROM t WHERE k=60").Rows.Count == 0 && a.Query("SELECT id FROM t WHERE k=61").Rows.Count == 1, "shared invalidation");
+});
+await Test("secondary index rebuild verifies payloads inside a sequential read window", async () =>
+{
+    string path = Path.Combine(folder, "index-scan-crc.pdb");
+    byte[] marker = "unique-row-forty-two"u8.ToArray();
+    using (var db = new SqlDatabase(path))
+    {
+        await db.ExecuteAsync("CREATE TABLE t(id INTEGER PRIMARY KEY,k INTEGER,b BLOB); CREATE INDEX ix ON t(k)");
+        await db.ExecuteTransactionAsync(Enumerable.Range(0, 100).Select(i => new SqlCommand(
+            "INSERT INTO t VALUES(@id,@k,@b)", new Dictionary<string, object?>
+            { ["id"] = (long)i, ["k"] = (long)i, ["b"] = i == 42 ? marker : new byte[32] })).ToArray());
+    }
+    DateTime stamp = File.GetLastWriteTimeUtc(path);
+    var data = File.ReadAllBytes(path);
+    int at = data.AsSpan().IndexOf(marker);
+    Check(at >= 0, "fixture marker missing");
+    data[at] ^= 1;
+    File.WriteAllBytes(path, data);
+    File.SetLastWriteTimeUtc(path, stamp);
+    File.Delete(path + ".sidx-1-1");
+    using var reopened = new SqlDatabase(path);
+    await Reject<InvalidDataException>(() => Task.FromResult(reopened.Query("SELECT id FROM t WHERE k>=0 ORDER BY k LIMIT 1")));
 });
 await Test("managed SQLite export: official integrity_check, indexes, overflow, JSON and subsequent writes", async () =>
 {
