@@ -9,6 +9,18 @@ public partial class PureDbConnection : DbConnection
 {
     private string _connectionString = "";
     private SqlDatabase? _database;
+    private DatabaseEncryption? _encryption;
+    /// <summary>打开原生数据库前设置的加密凭据，独立于可显示的连接字符串。</summary>
+    public DatabaseEncryption? Encryption
+    {
+        get => _encryption;
+        set
+        {
+            if (State != ConnectionState.Closed)
+                throw new InvalidOperationException("Close before changing encryption credentials.");
+            _encryption = value;
+        }
+    }
     internal PureDbTransaction? ActiveTransaction;
     /// <summary>已打开连接持有的 SQL 引擎；关闭状态访问会抛出异常。</summary>
     internal SqlDatabase Engine => _database ?? throw new InvalidOperationException("Connection is closed");
@@ -89,6 +101,7 @@ public partial class PureDbConnection : DbConnection
             CacheBytes = Size("SQL Cache Bytes"),
             Storage = new()
             {
+                Encryption = Encryption,
                 Access = Enum.Parse<DatabaseAccess>(Text("Access", DefaultAccess.ToString()), true),
                 Durability = Enum.Parse<Durability>(Text("Durability", "Full"), true),
                 CacheBytes = Size("Cache Bytes")

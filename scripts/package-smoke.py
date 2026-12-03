@@ -1,4 +1,4 @@
-"""Restore and exercise the actual preview packages from the local package output."""
+"""Restore and exercise both actual packages from the local package output."""
 import os,pathlib,subprocess,uuid,xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parents[1];version=ET.parse(root/'Directory.Build.props').findtext('.//Version')
 p=root/'artifacts'/('package-smoke-'+uuid.uuid4().hex);p.mkdir(parents=True)
@@ -14,7 +14,14 @@ using(var db=new SqlDatabase(path)) {
  if(!Equals(db.Query("SELECT json_extract(body,'$.age') FROM r WHERE id=1").Rows[0][0],25L))throw new Exception("JSON roundtrip");
  db.CreateFunction<long,long>("increment",value=>value+1);
  if(!Equals(db.Query("SELECT increment(json_extract(body,'$.age')) FROM r WHERE id=1").Rows[0][0],26L))throw new Exception("Packaged C# function");
+ db.BackupEncrypted(path+".encrypted",DatabaseEncryption.FromPassword("test-only passphrase"));
 }
+using(var db=new SqlDatabase(path+".encrypted",new(){Storage=new(){Encryption=DatabaseEncryption.FromPassword("test-only passphrase")}})) {
+ if(!Equals(db.Query("SELECT id FROM r").Rows.Single()[0],1L))throw new Exception("Packaged encrypted SQL backup");
+ db.ExportSqlite(path+".sqlite");
+}
+using(var db=PureDb.SqliteCompatibility.SqliteCompatibility.Open(path+".sqlite",new(){LinuxExclusiveProcess=OperatingSystem.IsLinux()}))
+ if(!Equals(db.Query("SELECT id FROM r").Rows.Single()[0],1L))throw new Exception("Packaged SQLite-compatible export");
 using(var c=new PureDbConnection("Data Source="+path+";Access=Exclusive")) {
  c.CreateFunction<string,bool>("is_target",value=>value=="ok");
  c.Open(); using var tx=c.BeginTransaction();using var command=c.CreateCommand();command.Transaction=tx;
@@ -24,7 +31,7 @@ using(var db=new SqlDatabase(path))if(db.Query("SELECT id FROM r").Rows.Count!=0
 foreach(var a in new[]{typeof(Database).Assembly,Assembly.Load("PureDb.SqliteCompatibility")}) {
  if(a.GetTypes().SelectMany(t=>t.GetMethods(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance)).Any(m=>(m.Attributes&MethodAttributes.PinvokeImpl)!=0))throw new Exception("Unexpected native import");
 }
-Console.WriteLine("PASS actual preview packages: JSON/CRUD/ADO transaction/reopen; no native imports");
+Console.WriteLine("PASS actual packages: JSON/CRUD/ADO transaction/reopen, encrypted SQL backup, no native imports");
 ''',encoding='utf-8')
 subprocess.run(['dotnet','restore',str(p/'Smoke.csproj'),'--source',str(root/'artifacts/packages'),'--packages',str(p/'packages')],check=True)
 subprocess.run(['dotnet','run','-c','Release','--no-restore','--project',str(p/'Smoke.csproj')],check=True)

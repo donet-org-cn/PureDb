@@ -6,6 +6,7 @@ p = argparse.ArgumentParser()
 p.add_argument('output', type=pathlib.Path)
 p.add_argument('dataset', type=pathlib.Path)
 p.add_argument('--before', required=True, type=pathlib.Path)
+p.add_argument('--before-commit', default='09cdfffbfb4ab6f10ba373ac6e46745049397cc2')
 p.add_argument('--dotnet', default='dotnet')
 p.add_argument('--rounds', type=int, default=3)
 a = p.parse_args()
@@ -31,7 +32,7 @@ for stage in ['before', 'after']:
     for part in ['raw', 'logs', 'memory', 'ado', 'steady']:
         (out / stage / part).mkdir(parents=True)
 env = {'Date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'Platform': platform.platform(),
-       'Machine': platform.machine(), 'CPUs': os.cpu_count(), 'BeforeCommit': '09cdfffbfb4ab6f10ba373ac6e46745049397cc2',
+       'Machine': platform.machine(), 'CPUs': os.cpu_count(), 'BeforeCommit': a.before_commit,
        'BeforeSHA256': sha(a.before), 'AfterSHA256': sha(hosts['after'][names[0]].parent / 'PureDb.dll'),
        'IdenticalHarnessSHA256': {name: sha(hosts['after'][name]) for name in names},
        'Dotnet': subprocess.check_output([a.dotnet, '--list-runtimes'], text=True).strip(),
@@ -96,5 +97,5 @@ for part in ['raw', 'memory', 'ado', 'steady', 'logs']:
         if f.is_file(): shutil.copyfile(f, out / 'before' / part / f.name)
 for stage in ['before', 'after']:
     (out / stage / 'environment.json').write_text(json.dumps(env, indent=2), encoding='utf-8')
-    (out / stage / 'COMPLETE').write_text('Three rounds; identical harness; serialized before/after/SQLite\n', encoding='utf-8')
+    (out / stage / 'COMPLETE').write_text(f'{a.rounds} rounds; identical harness; serialized before/after/SQLite\n', encoding='utf-8')
 (out / 'COMPLETE').write_text('Paired complete\n', encoding='utf-8')

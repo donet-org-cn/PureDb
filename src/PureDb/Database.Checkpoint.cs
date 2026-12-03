@@ -75,6 +75,12 @@ public sealed partial class Database
     /// <summary>先刷入数据文件，再原子保存主索引及各表计数元数据。</summary>
     private void SaveCheckpoint()
     {
+        if (_options.Encryption is not null)
+        {
+            _file.Flush(true);
+            _checkpointOffset = _scanOffset;
+            return;
+        }
         if (_scanOffset == _checkpointOffset && File.Exists(_path + ".pidx"))
             return;
         _file.Flush(true); // The index may only reference a durable data prefix.
@@ -166,6 +172,8 @@ public sealed partial class Database
     public void VerifyIntegrity(CancellationToken cancellationToken = default)
     {
         using var lease = new ReadLease(this);
+        if (_file is EncryptedLogFile encrypted)
+            encrypted.VerifyHeaders(_scanOffset, cancellationToken);
         if (ScanFrames(HeaderSize, _scanOffset, replay: false, cancellationToken) != _scanOffset)
             throw new InvalidDataException("Truncated frame in the committed log.");
     }
@@ -232,7 +240,8 @@ public sealed partial class Database
         /// <param name="index">要作为新基索引载入的不可变持久化索引。</param>
         public void Load(DiskIndex index)
         {
-            Clear();
+            if (_base is not null || _changes.Count > 0)
+                Clear();
             _base = index;
             _count = index.Count;
         }

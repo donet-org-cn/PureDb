@@ -5,6 +5,11 @@ using System.Text.Json;
 using PureDb;
 using PureDb.Benchmarks;
 
+if (args is ["encryption", var cryptoReport, var cryptoRounds])
+{
+    await EncryptionStorage.Run(cryptoReport, int.Parse(cryptoRounds));
+    return;
+}
 if (args is ["storage", var fixture, var report, var repeats])
 {
     await NativeStorage.Run(fixture, report, int.Parse(repeats));

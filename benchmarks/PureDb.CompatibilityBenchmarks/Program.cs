@@ -74,6 +74,17 @@ else throw new ArgumentException(scenario);
 timer.Stop();double cpuMs=process.TotalProcessorTime.TotalMilliseconds-cpu;var delta=Io.Read()-io;process.Refresh();
 var resultRecord=new{Engine=engine,Scenario=scenario,Repeat=repeat,Rows,Operations=operations,Milliseconds=timer.Elapsed.TotalMilliseconds,MicrosecondsPerOperation=timer.Elapsed.TotalMicroseconds/operations,CpuMilliseconds=cpuMs,AllocatedBytes=GC.GetTotalAllocatedBytes(true)-allocation,process.PrivateMemorySize64,process.WorkingSet64,process.PeakWorkingSet64,IO=delta,StorageBefore=footprint,StorageAfter=Footprint(),SQLite=Sqlite.Version,Runtime=Environment.Version.ToString(),CoreSHA256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Database).Assembly.Location))),CompatibilitySHA256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Compatibility).Assembly.Location))),Date=DateTimeOffset.Now};
 statement?.Dispose();Close();
+if (scenario == "batch1000" && (compat || native))
+{
+    using var reference = new Sqlite(path, Durability.Full, configure: false);
+    using var count = reference.Prepare("SELECT count(*),sum(id),sum(length(v)) FROM t");
+    if (!count.Step() || count.Values() is not [long items, long sum, long bytes] ||
+        items != Rows + 1000 || sum != items * (items - 1) / 2 || bytes != items * 256)
+        throw new InvalidDataException("The committed image differs from the input rows.");
+    using var integrity = reference.Prepare("PRAGMA integrity_check");
+    if (!integrity.Step() || !Equals(integrity.Values()[0], "ok"))
+        throw new InvalidDataException("SQLite rejected the committed image.");
+}
 File.WriteAllText(output,JsonSerializer.Serialize(resultRecord,new JsonSerializerOptions{WriteIndented=true}),new UTF8Encoding(true));Console.WriteLine($"{engine}/{scenario}: {resultRecord.MicrosecondsPerOperation:F3} us/op, {resultRecord.PrivateMemorySize64/1048576d:F1} MiB");
 internal readonly record struct Io(long ReadBytes,long WriteBytes)
 {

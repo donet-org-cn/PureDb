@@ -287,34 +287,41 @@ internal static class SqlAst
     // 这里返回的模式对象由多个实例共享且必须保持不可变。DDL 修改前必须通过 Load 克隆；
     // 禁止将可变的 DDL 副本放入共享缓存。
     private static readonly object CatalogGate = new();
-    private static readonly Dictionary<string, (byte[] Bytes, SqlCatalog Catalog)> CatalogCache = [];
-    private static readonly Queue<string> CatalogOrder = new();
+    private static readonly List<(uint Hash, byte[] Bytes, SqlCatalog Catalog)> CatalogCache = [];
     private static int _catalogBytes;
     /// <summary>按模式字节摘要复用不可变目录，并对缓存条目数和字节总量施加限制。</summary>
     /// <param name = "bytes">当前调用持有的完整页、记录或模式编码字节。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal static SqlCatalog LoadCached(byte[] bytes)
+    internal static SqlCatalog LoadCached(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length > 65536)
             return Load(bytes);
-        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        uint hash = Crc32.Compute(bytes);
+        static SqlCatalog? Find(uint hash, ReadOnlySpan<byte> data)
+        {
+            for (int i = CatalogCache.Count - 1; i >= 0; i--)
+            {
+                var entry = CatalogCache[i];
+                if (hash == entry.Hash && data.SequenceEqual(entry.Bytes))
+                    return entry.Catalog;
+            }
+            return null;
+        }
         lock (CatalogGate)
-            if (CatalogCache.TryGetValue(key, out var hit) && bytes.AsSpan().SequenceEqual(hit.Bytes))
-                return hit.Catalog;
+            if (Find(hash, bytes) is { } hit)
+                return hit;
         var parsed = Load(bytes);
         lock (CatalogGate)
         {
-            if (CatalogCache.TryGetValue(key, out var hit))
-                return bytes.AsSpan().SequenceEqual(hit.Bytes) ? hit.Catalog : parsed;
+            if (Find(hash, bytes) is { } hit)
+                return hit;
             while (CatalogCache.Count >= 16 || _catalogBytes + bytes.Length > 256 * 1024)
             {
-                string old = CatalogOrder.Dequeue();
-                _catalogBytes -= CatalogCache[old].Bytes.Length;
-                CatalogCache.Remove(old);
+                _catalogBytes -= CatalogCache[0].Bytes.Length;
+                CatalogCache.RemoveAt(0);
             }
 
-            CatalogCache.Add(key, (bytes.ToArray(), parsed));
-            CatalogOrder.Enqueue(key);
+            CatalogCache.Add((hash, bytes.ToArray(), parsed));
             _catalogBytes += bytes.Length;
         }
 
@@ -343,7 +350,7 @@ internal static class SqlAst
     /// <summary>使用生成的 JSON 元数据读取模式目录，并规范化持久化索引表达式。</summary>
     /// <param name = "bytes">当前调用持有的完整页、记录或模式编码字节。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    public static SqlCatalog Load(byte[] bytes)
+    public static SqlCatalog Load(ReadOnlySpan<byte> bytes)
     {
         var catalog = System.Text.Json.JsonSerializer.Deserialize(bytes, SqlCatalogJsonContext.Default.SqlCatalog) ?? throw new InvalidDataException("Invalid catalog");
         foreach (var table in catalog.Tables)

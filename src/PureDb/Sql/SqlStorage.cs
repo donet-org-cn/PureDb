@@ -82,6 +82,10 @@ internal interface ISqlSnapshot
     /// <param name="key">用于查询或统计的内部表键或索引键。</param>
     /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
     IEnumerable<long> Ids(long key);
+    /// <summary>按主键顺序提供写出 SQLite 镜像所需的独占行值。</summary>
+    /// <param name="table">目标表的完整模式。</param>
+    /// <returns>可以在写出期间使用的已解码行。</returns>
+    IEnumerable<object?[]> ImageRows(SqlTable table) => Ids(table.Id).Select(id => SqlCodec.Decode(Value(id), table.Columns.Count));
     /// <summary>当前快照中的有效记录总数。</summary>
     long Count
     {

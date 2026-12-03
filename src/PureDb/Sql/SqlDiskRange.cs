@@ -210,7 +210,7 @@ public sealed partial class SqlDatabase
         foreach (int column in plan.Columns)
             covering &= column == table.Primary;
         if (snapshot is Database.Snapshot native && native.UnchangedPrimaryIndex is { } index &&
-            PrimaryBaseRange(snapshot, index, table, plan, prefix + (long)min, prefix + (long)max, skip, take, covering) is { } direct)
+            PrimaryBaseRange(native, index, table, plan, prefix + (long)min, prefix + (long)max, skip, take, covering) is { } direct)
             return direct;
         var result = new List<object?[]>(Math.Min(take, 64));
         foreach (var entry in snapshot.TableEntriesRange(table.Id, prefix + (long)min, prefix + (long)max, plan.Descending))
@@ -246,7 +246,7 @@ public sealed partial class SqlDatabase
     /// <param name="take">最多投影的记录数。</param>
     /// <param name="covering">投影是否只包含主键。</param>
     /// <returns>独立的结果数组；键空间不符合 SQL 布局时回退原有过滤路径。</returns>
-    private static object?[][]? PrimaryBaseRange(ISqlSnapshot snapshot, DiskIndex index, SqlTable table, SqlRangePlan plan, long min, long max, int skip, int take, bool covering)
+    private static object?[][]? PrimaryBaseRange(Database.Snapshot snapshot, DiskIndex index, SqlTable table, SqlRangePlan plan, long min, long max, int skip, int take, bool covering)
     {
         int begin = index.Bound(min, false), end = index.Bound(max, true);
         if (plan.Descending)
@@ -261,6 +261,9 @@ public sealed partial class SqlDatabase
         }
         var result = new object?[end - begin][];
         long prefix = (long)table.Id << 40;
+        int[] verified = covering || end == begin ? [] : index.VerificationBits(snapshot.PageCacheBytes);
+        long pageNumber = -1;
+        byte[]? page = null;
         int at = 0;
         foreach (var entry in index.Range(begin, end, plan.Descending))
         {
@@ -273,7 +276,11 @@ public sealed partial class SqlDatabase
                 result[at++] = row;
             }
             else
-                result[at++] = SqlCodec.DecodeProjection(snapshot.IndexValue(entry), table.Columns.Count, plan.Columns);
+            {
+                int ordinal = plan.Descending ? end - 1 - at : begin + at;
+                var bytes = snapshot.PrimaryValue(entry, ordinal, verified, ref pageNumber, ref page);
+                result[at++] = SqlCodec.DecodeProjection(bytes, table.Columns.Count, plan.Columns);
+            }
         }
         return result;
     }

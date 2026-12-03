@@ -197,10 +197,17 @@ await Measure("compact", 1, async () =>
 });
 Check(Equals(Query("SELECT COUNT(*) FROM t")[0][0], (long)rows - 10000));
 await Measure("close", 1, Close);
+double compactOpenMs = 0, compactQueryMs = 0;
 await Measure("reopen_and_first_range", 1, () =>
 {
+    long start = Stopwatch.GetTimestamp();
     Open();
-    Check(Query("SELECT id,n FROM t WHERE id>=1000 ORDER BY id LIMIT 20").Length == 20);
+    long opened = Stopwatch.GetTimestamp();
+    var result = Query("SELECT id,n FROM t WHERE id>=1000 ORDER BY id LIMIT 20");
+    long queried = Stopwatch.GetTimestamp();
+    Check(result.Length == 20 && Equals(result[0][0], 1000L) && Equals(result[19][0], 1019L) && Equals(result[0][1], 1L));
+    compactOpenMs = Stopwatch.GetElapsedTime(start, opened).TotalMilliseconds;
+    compactQueryMs = Stopwatch.GetElapsedTime(opened, queried).TotalMilliseconds;
     return Task.CompletedTask;
 });
 await Measure("point_10000", 10000, () =>
@@ -227,6 +234,6 @@ await Measure("point_10000", 10000, () =>
 });
 await Close();
 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-File.WriteAllText(output, JsonSerializer.Serialize(new { Engine = args[0], Rows = rows, OS = RuntimeInformation.OSDescription, Architecture = RuntimeInformation.ProcessArchitecture.ToString(), Runtime = RuntimeInformation.FrameworkDescription, CpuCount = Environment.ProcessorCount, SQLite = Sqlite.Version, CoreVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(SqlDatabase).Assembly)?.InformationalVersion, PageCacheBudgetBytes = 64L * 1024 * 1024, PureSqlCacheBudgetBytes = 64L * 1024 * 1024, AutomaticCheckpointBytes = 0, HostSHA256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Sqlite).Assembly.Location))), CoreSHA256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(SqlDatabase).Assembly.Location))), Simd = new { VectorBytes = System.Numerics.Vector<byte>.Count, Vector128 = System.Runtime.Intrinsics.Vector128.IsHardwareAccelerated, Vector256 = System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated, Avx2 = System.Runtime.Intrinsics.X86.Avx2.IsSupported, ArmCrc32 = System.Runtime.Intrinsics.Arm.Crc32.IsSupported, AdvSimd = System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported }, MainFileBytes = new FileInfo(path).Length, TotalFileBytes = Footprint(), Samples = samples }, new JsonSerializerOptions { WriteIndented = true }));
+File.WriteAllText(output, JsonSerializer.Serialize(new { Engine = args[0], Rows = rows, OS = RuntimeInformation.OSDescription, Architecture = RuntimeInformation.ProcessArchitecture.ToString(), Runtime = RuntimeInformation.FrameworkDescription, CpuCount = Environment.ProcessorCount, SQLite = Sqlite.Version, CoreVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(SqlDatabase).Assembly)?.InformationalVersion, PageCacheBudgetBytes = 64L * 1024 * 1024, PureSqlCacheBudgetBytes = 64L * 1024 * 1024, AutomaticCheckpointBytes = 0, HostSHA256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Sqlite).Assembly.Location))), CoreSHA256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(SqlDatabase).Assembly.Location))), Simd = new { VectorBytes = System.Numerics.Vector<byte>.Count, Vector128 = System.Runtime.Intrinsics.Vector128.IsHardwareAccelerated, Vector256 = System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated, Avx2 = System.Runtime.Intrinsics.X86.Avx2.IsSupported, ArmCrc32 = System.Runtime.Intrinsics.Arm.Crc32.IsSupported, AdvSimd = System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported }, MainFileBytes = new FileInfo(path).Length, TotalFileBytes = Footprint(), CompactReopen = new { OpenMs = compactOpenMs, FirstQueryMs = compactQueryMs }, Samples = samples }, new JsonSerializerOptions { WriteIndented = true }));
 // 只删除本次生成、精确以随机数据库文件名开头的文件，保留 JSON 原始结果。
 foreach (string file in Directory.EnumerateFiles(work, Path.GetFileName(path) + "*")) File.Delete(file);

@@ -649,16 +649,22 @@ internal static class SqlCodec
     {
         if (projection.Length == 1)
             return [DecodeColumn(bytes, columns, projection[0])];
-        if (projection.Length == columns)
-        {
-            int ordinal = 0;
-            while (ordinal < columns && projection[ordinal] == ordinal)
-                ordinal++;
-            if (ordinal == columns)
-                return Decode(bytes, columns);
-        }
+        int prefix = 0;
+        while (prefix < projection.Length && projection[prefix] == prefix)
+            prefix++;
+        if (prefix == columns && prefix == projection.Length)
+            return Decode(bytes, columns);
         var row = new object?[projection.Length];
         var reader = new RowReader(bytes);
+        if (prefix == projection.Length)
+        {
+            for (int i = 0; i < prefix; i++)
+                row[i] = reader.Read(true);
+            for (int i = prefix; i < columns; i++)
+                reader.Read(false);
+            reader.Finish();
+            return row;
+        }
         for (int column = 0; column < columns; column++)
         {
             int first = Array.IndexOf(projection, column);

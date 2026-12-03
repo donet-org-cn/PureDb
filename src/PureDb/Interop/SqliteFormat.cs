@@ -11,26 +11,9 @@ internal static class SqliteRecord
     /// <returns>本次编码或复制得到的字节数组。</returns>
     internal static byte[] Varint(ulong value)
     {
-        if (value > 0x00ffffffffffffffUL)
-        {
-            var nine = new byte[9];
-            nine[8] = (byte)value;
-            value >>= 8;
-            for (int i = 7; i >= 0; i--)
-            {
-                nine[i] = (byte)((value & 127) | 128);
-                value >>= 7;
-            }
-
-            return nine;
-        }
-
-        Span<byte> temp = stackalloc byte[9];
-        int at = 8;
-        temp[at] = (byte)(value & 127);
-        while ((value >>= 7) != 0)
-            temp[--at] = (byte)((value & 127) | 128);
-        return temp[at..].ToArray();
+        var result = new byte[VarintSize(value)];
+        WriteVarint(result, value);
+        return result;
     }
 
     /// <summary>从指定位置读取 SQLite 变长整数，并前移游标。</summary>
@@ -58,15 +41,22 @@ internal static class SqliteRecord
     /// <summary>按 SQLite 记录头和存储类型编码全部列值。</summary>
     /// <param name="values">按对应模式列序或函数参数顺序排列的 SQL 标量值。</param>
     /// <param name="encoding">SQLite 文本编码；未指定时使用 UTF-8。</param>
+    /// <returns>编码后的记录。</returns>
+    internal static byte[] Encode(object?[] values, Encoding? encoding = null) => Encode(values, encoding, -1);
+
+    /// <summary>直接编码 SQLite 记录，可将行号别名列编码为 NULL。</summary>
+    /// <param name="values">按列顺序排列的 SQL 行值。</param>
+    /// <param name="encoding">文件的文本编码。</param>
+    /// <param name="rowIdAlias">存储为 NULL 的 INTEGER PRIMARY KEY 列，其他记录传入 -1。</param>
     /// <returns>本次编码或复制得到的字节数组。</returns>
-    internal static byte[] Encode(object?[] values, Encoding? encoding = null)
+    internal static byte[] Encode(object?[] values, Encoding? encoding, int rowIdAlias)
     {
         encoding ??= Encoding.UTF8;
         Span<ulong> types = values.Length <= 128 ? stackalloc ulong[values.Length] : new ulong[values.Length];
         int header = 0, body = 0;
         for (int i = 0; i < values.Length; i++)
         {
-            object? v = SqlJsonFunctions.Unwrap(values[i]);
+            object? v = i == rowIdAlias ? null : SqlJsonFunctions.Unwrap(values[i]);
             ulong type;
             int width;
             if (v is null)
@@ -107,10 +97,10 @@ internal static class SqliteRecord
             at += WriteVarint(result.AsSpan(at), type);
         for (int i = 0; i < values.Length; i++)
         {
-            object? v = SqlJsonFunctions.Unwrap(values[i]);
             ulong type = types[i];
             if (type is 0 or 8 or 9)
                 continue;
+            object? v = SqlJsonFunctions.Unwrap(values[i]);
             if (v is long n)
             {
                 int width = type switch
@@ -142,7 +132,7 @@ internal static class SqliteRecord
     /// <summary>计算 SQLite 变长整数占用的字节数。</summary>
     /// <param name="value">待编码的无符号整数。</param>
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
-    private static int VarintSize(ulong value)
+    internal static int VarintSize(ulong value)
     {
         if (value > 0x00ffffffffffffffUL)
             return 9;
@@ -156,7 +146,7 @@ internal static class SqliteRecord
     /// <param name="target">接收编码结果的片段或待合并的 JSON 节点。</param>
     /// <param name="value">待编码的无符号整数。</param>
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
-    private static int WriteVarint(Span<byte> target, ulong value)
+    internal static int WriteVarint(Span<byte> target, ulong value)
     {
         int size = VarintSize(value), at = size - 1;
         if (size == 9)
@@ -588,6 +578,7 @@ internal sealed class SqliteFileWriter : IDisposable
         _encoding = encoding ?? Encoding.UTF8;
         _file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536);
         _file.SetLength(Size);
+        _file.Position = Size;
     }
 
     /// <summary>分配新页并写入完整页内容，返回页号。</summary>
@@ -595,9 +586,8 @@ internal sealed class SqliteFileWriter : IDisposable
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
     private uint Page(byte[] bytes)
     {
-        uint number = ++_pages;
-        Store(number, bytes);
-        return number;
+        _file.Write(bytes);
+        return ++_pages;
     }
 
     /// <summary>将完整页内容写到指定页号对应的位置。</summary>
@@ -616,20 +606,22 @@ internal sealed class SqliteFileWriter : IDisposable
     /// <returns>本次编码或复制得到的字节数组。</returns>
     private byte[] Cell(byte[] payload, long? rowid, uint? child = null)
     {
-        using var cell = new MemoryStream();
-        Span<byte> number = stackalloc byte[4];
+        Span<byte> prefix = stackalloc byte[22];
+        int at = 0;
         if (child is uint c)
         {
-            BinaryPrimitives.WriteUInt32BigEndian(number, c);
-            cell.Write(number);
+            BinaryPrimitives.WriteUInt32BigEndian(prefix, c);
+            at = sizeof(uint);
         }
-
-        cell.Write(SqliteRecord.Varint((ulong)payload.Length));
+        at += SqliteRecord.WriteVarint(prefix[at..], (ulong)payload.Length);
         if (rowid is long id)
-            cell.Write(SqliteRecord.Varint(unchecked((ulong)id)));
+            at += SqliteRecord.WriteVarint(prefix[at..], unchecked((ulong)id));
         int local = SqliteFileReader.Local(payload.Length, Size, rowid is not null);
-        cell.Write(payload.AsSpan(0, local));
-        if (local < payload.Length)
+        bool overflow = local < payload.Length;
+        var cell = GC.AllocateUninitializedArray<byte>(at + local + (overflow ? sizeof(uint) : 0));
+        prefix[..at].CopyTo(cell);
+        payload.AsSpan(0, local).CopyTo(cell.AsSpan(at));
+        if (overflow)
         {
             uint next = 0;
             for (int end = payload.Length; end > local;)
@@ -642,11 +634,10 @@ internal sealed class SqliteFileWriter : IDisposable
                 end = start;
             }
 
-            BinaryPrimitives.WriteUInt32BigEndian(number, next);
-            cell.Write(number);
+            BinaryPrimitives.WriteUInt32BigEndian(cell.AsSpan(at + local), next);
         }
 
-        return cell.ToArray();
+        return cell;
     }
 
     /// <summary>生成指定类型的 B-tree 页并布局单元指针及内容区。</summary>
@@ -679,8 +670,14 @@ internal sealed class SqliteFileWriter : IDisposable
 
     /// <summary>将按 rowid 排列的记录构建为表 B-tree，返回根页号。</summary>
     /// <param name="rows">按当前方法要求排序或分组的输入行。</param>
+    /// <returns>根页号。</returns>
+    public uint Table(IEnumerable<(long Id, object?[] Values)> rows) => Table(rows, -1);
+
+    /// <summary>从有序行值直接写出带行号别名的表。</summary>
+    /// <param name="rows">含 rowid 和列值的有序行。</param>
+    /// <param name="rowIdAlias">普通表 INTEGER PRIMARY KEY 列在记录中的位置，模式表传入 -1。</param>
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
-    public uint Table(IEnumerable<(long Id, object?[] Values)> rows)
+    public uint Table(IEnumerable<(long Id, object?[] Values)> rows, int rowIdAlias)
     {
         var nodes = new List<(uint Page, long Max)>();
         var cells = new List<byte[]>();
@@ -688,7 +685,7 @@ internal sealed class SqliteFileWriter : IDisposable
         long max = 0;
         foreach (var row in rows)
         {
-            byte[] cell = Cell(SqliteRecord.Encode(row.Values, _encoding), row.Id);
+            byte[] cell = Cell(SqliteRecord.Encode(row.Values, _encoding, rowIdAlias), row.Id);
             if (used + 2 + cell.Length > Size && cells.Count > 0)
             {
                 nodes.Add((Page(Node(13, cells)), max));
@@ -712,14 +709,13 @@ internal sealed class SqliteFileWriter : IDisposable
                 used = 12;
                 while (at + 1 < nodes.Count)
                 {
-                    using var m = new MemoryStream();
-                    var n = new byte[4];
-                    BinaryPrimitives.WriteUInt32BigEndian(n, nodes[at].Page);
-                    m.Write(n);
-                    m.Write(SqliteRecord.Varint(unchecked((ulong)nodes[at].Max)));
-                    byte[] c = m.ToArray();
-                    if (used + 2 + c.Length > Size)
+                    ulong key = unchecked((ulong)nodes[at].Max);
+                    int length = 4 + SqliteRecord.VarintSize(key);
+                    if (used + 2 + length > Size)
                         break;
+                    var c = new byte[length];
+                    BinaryPrimitives.WriteUInt32BigEndian(c, nodes[at].Page);
+                    SqliteRecord.WriteVarint(c.AsSpan(4), key);
                     cells.Add(c);
                     used += 2 + c.Length;
                     at++;
@@ -748,7 +744,7 @@ internal sealed class SqliteFileWriter : IDisposable
         {
             byte[] payload = SqliteRecord.Encode(records[at], _encoding);
             int local = SqliteFileReader.Local(payload.Length, Size, false);
-            int size = SqliteRecord.Varint((ulong)payload.Length).Length + local + (local < payload.Length ? 4 : 0);
+            int size = SqliteRecord.VarintSize((ulong)payload.Length) + local + (local < payload.Length ? 4 : 0);
             if (used + 2 + size > Size && cells.Count > 0)
             {
                 children.Add(Page(Node(10, cells)));
@@ -777,7 +773,7 @@ internal sealed class SqliteFileWriter : IDisposable
                 {
                     // 分配溢出页前先检查记录大小，避免失败路径留下孤立页。
                     int local = SqliteFileReader.Local(separators[at].Length, Size, false);
-                    int size = 4 + SqliteRecord.Varint((ulong)separators[at].Length).Length + local + (local < separators[at].Length ? 4 : 0);
+                    int size = 4 + SqliteRecord.VarintSize((ulong)separators[at].Length) + local + (local < separators[at].Length ? 4 : 0);
                     if (used + 2 + size > Size)
                         break;
                     cells.Add(Cell(separators[at], null, children[at]));
@@ -805,6 +801,16 @@ internal sealed class SqliteFileWriter : IDisposable
     /// <param name="userVersion">SQLite 文件头中由应用维护的版本号。</param>
     /// <param name="applicationId">SQLite 文件头中的应用 ID。</param>
     public void Finish(List<object?[]> schema, uint changeCounter = 1, uint schemaCookie = 1, uint userVersion = 0, uint applicationId = 0)
+        => Finish(schema, true, changeCounter, schemaCookie, userVersion, applicationId);
+
+    /// <summary>写入镜像的模式根和文件头，按用途选择是否同步私有镜像。</summary>
+    /// <param name="schema">本次镜像的模式表记录。</param>
+    /// <param name="changeCounter">数据变化计数器。</param>
+    /// <param name="schemaCookie">模式版本。</param>
+    /// <param name="userVersion">应用自定义版本。</param>
+    /// <param name="applicationId">应用标识。</param>
+    /// <param name="durable">镜像将独立交付时同步到存储设备；临时镜像只需可供当前事务读取。</param>
+    public void Finish(List<object?[]> schema, bool durable, uint changeCounter = 1, uint schemaCookie = 1, uint userVersion = 0, uint applicationId = 0)
     {
         uint root = Table(schema.Select((r, i) => ((long)i + 1, r)));
         var first = Node(5, [], root, 100);
@@ -833,7 +839,7 @@ internal sealed class SqliteFileWriter : IDisposable
         BinaryPrimitives.WriteUInt32BigEndian(first.AsSpan(44), 4);
         BinaryPrimitives.WriteUInt32BigEndian(first.AsSpan(96), 3054001);
         Store(1, first);
-        _file.Flush(true);
+        _file.Flush(durable);
     }
 
     /// <summary>释放目标文件写入句柄。</summary>

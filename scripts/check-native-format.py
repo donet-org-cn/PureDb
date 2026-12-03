@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("before", type=Path)
 parser.add_argument("after", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--dotnet", default="dotnet", help="Pinned SDK and runtime for the cross-version probe")
 args = parser.parse_args()
 if os.name == "nt":
     ctypes.windll.kernel32.SetErrorMode(0x8003)
@@ -62,7 +63,7 @@ else
 Console.WriteLine("PASS native cross-version "+args[0]);
 '''
 (args.output/"Program.cs").write_text(source, encoding="utf-8")
-subprocess.run(["dotnet", "build", str(args.output/"FormatProbe.csproj"), "-c", "Release"], check=True)
+subprocess.run([args.dotnet, "build", str(args.output/"FormatProbe.csproj"), "-c", "Release"], check=True)
 binary = args.output/"bin/Release/net10.0"
 for name, core in [("before", args.before), ("after", args.after)]:
     host = args.output/name
@@ -72,7 +73,7 @@ results = []
 for writer, reader in [("before", "after"), ("after", "before")]:
     data = args.output/(writer+"-data")
     for engine, mode in [(writer, "write"), (reader, "read")]:
-        subprocess.run(["dotnet", str(args.output/engine/"FormatProbe.dll"), mode, str(data)], check=True)
+        subprocess.run([args.dotnet, str(args.output/engine/"FormatProbe.dll"), mode, str(data)], check=True)
     results.append({"Writer": writer, "Reader": reader, "KVRows": 20000, "SQLRows": 2000, "LazyAndFullVerification": True, "Passed": True})
 report = {"BeforeSHA256": hashlib.sha256(args.before.read_bytes()).hexdigest().upper(), "AfterSHA256": hashlib.sha256(args.after.read_bytes()).hexdigest().upper(), "Cases": results, "Scope": "Native basic KV/SQL data and rebuildable indexes; new SQL schema operators are not promised on older engines"}
 (args.output/"result.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

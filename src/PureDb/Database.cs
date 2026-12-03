@@ -38,6 +38,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
     private FileStream _file = null!;
     private SafeFileHandle _handle = null!;
+    private bool _separateReadHandle;
     private readonly ReaderWriterLockSlim _gate = new();
     private readonly PrimaryIndex _primary = new();
     private SortedSet<(long Key, long Id)>? _secondary;
@@ -99,7 +100,6 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             throw new ArgumentOutOfRangeException(nameof(options));
         _path = Path.GetFullPath(path);
         _primary.MaxHotEntries = (int)Math.Min(int.MaxValue, _options.CacheBytes / 128);
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         if (_options.Access == DatabaseAccess.Shared)
         {
             var canonical = OperatingSystem.IsWindows() ? _path.ToUpperInvariant() : _path;
@@ -108,7 +108,15 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
         // 独占实例以只读句柄持有协调文件，共享实例以可写句柄持有。
         // FileShare 的兼容性检查阻止混用两种访问模式。
-        _ownership = new FileStream(_path + ".lock", FileMode.OpenOrCreate, _processMutex is null ? FileAccess.Read : FileAccess.ReadWrite, _processMutex is null ? FileShare.None : FileShare.ReadWrite);
+        try
+        {
+            _ownership = OpenOwnership();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            _ownership = OpenOwnership();
+        }
         if (_processMutex is not null)
             _coordHandle = _ownership.SafeFileHandle;
         EnterProcess();
@@ -121,7 +129,8 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         catch
         {
             _primary.Dispose();
-            _handle?.Dispose();
+            if (_separateReadHandle)
+                _handle?.Dispose();
             _file?.Dispose();
             _coordView?.Dispose();
             _coordMap?.Dispose();
@@ -137,13 +146,37 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         _writer = new(() => Task.Run(WriterLoop));
     }
 
+    /// <summary>打开稳定的协调文件，已有工作库无需重新创建父目录。</summary>
+    /// <returns>与所选独占或共享访问模式匹配的句柄。</returns>
+    private FileStream OpenOwnership() => new(_path + ".lock", FileMode.OpenOrCreate, _processMutex is null ? FileAccess.Read : FileAccess.ReadWrite, _processMutex is null ? FileShare.None : FileShare.ReadWrite);
+
     /// <summary>打开允许原子替换的数据库句柄，并初始化顺序读取状态。</summary>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
     private FileStream OpenFile()
     {
-        var file = new FileStream(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.RandomAccess);
+        FileStream file = _options.Encryption is { } credentials ? new EncryptedLogFile(_path, FileMode.OpenOrCreate, credentials)
+            : new FileStream(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.RandomAccess);
+        try
+        {
+            _handle = file.SafeFileHandle;
+            _separateReadHandle = false;
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>首次实际追加时才打开独立的定位读句柄，恢复写游标后继续沿用原有缓冲追加路径。</summary>
+    private void PrepareAppend()
+    {
+        if (_separateReadHandle || _file is EncryptedLogFile)
+            return;
         _handle = File.OpenHandle(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.RandomAccess);
-        return file;
+        _separateReadHandle = true;
+        _file.Position = _scanOffset;
     }
 
     /// <summary>取得共享模式的进程间互斥量；锁被遗弃时强制刷新存储状态。</summary>
@@ -233,12 +266,15 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         _file.Flush(false);
         if (!sameFile)
         {
-            _handle.Dispose();
+            if (_separateReadHandle)
+                _handle.Dispose();
             _file.Dispose();
             _file = OpenFile();
         }
         else
         {
+            if (_file is EncryptedLogFile encrypted)
+                encrypted.Refresh();
             long length = _file.Length;
             ReplayTail(length);
             PublishCoordination();
@@ -263,6 +299,8 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             _file.Flush(true);
         }
         _file.Position = _scanOffset = end;
+        if (_file is EncryptedLogFile encrypted)
+            encrypted.FinishRecovery();
     }
 
     /// <summary>顺序读取并验证完整事务帧。恢复时更新索引，完整性检查时只读且不移动写入游标。</summary>
@@ -283,7 +321,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             int remaining = available - position;
             buffer.AsSpan(position, remaining).CopyTo(buffer);
             available = (int)Math.Min(buffer.Length, length - offset);
-            ReadAt(_handle, buffer.AsSpan(remaining, available - remaining), offset + remaining);
+            ReadLog(buffer.AsSpan(remaining, available - remaining), offset + remaining);
             position = 0;
         }
 
@@ -317,7 +355,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                         large = GC.AllocateUninitializedArray<byte>(total);
                     int prefix = available - position;
                     buffer.AsSpan(position, prefix).CopyTo(large);
-                    ReadAt(_handle, large.AsSpan(prefix, total - prefix), offset + prefix);
+                    ReadLog(large.AsSpan(prefix, total - prefix), offset + prefix);
                     frame = large.AsSpan(0, total);
                     available = position = 0;
                 }
@@ -334,8 +372,19 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         }
         finally
         {
-            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: _options.Encryption is not null);
         }
+    }
+
+    /// <summary>读取当前日志的逻辑偏移，加密文件同时校验覆盖到的密文块。</summary>
+    /// <param name="destination">接收完整明文的缓冲区。</param>
+    /// <param name="offset">逻辑日志偏移。</param>
+    private void ReadLog(Span<byte> destination, long offset)
+    {
+        if (_file is EncryptedLogFile encrypted)
+            encrypted.ReadLogical(destination, offset);
+        else
+            ReadAt(ReadHandle(), destination, offset);
     }
 
     /// <summary>取得当前有效文件的读取句柄，避免文件替换后继续使用错误路径。</summary>
@@ -437,10 +486,24 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
     internal sealed class Snapshot(Database db) : ISqlSnapshot
     {
         /// <summary>是否支持原生持久化索引；兼容或叠加快照可关闭专用路径。</summary>
-        public bool HasPersistentIndexes => true;
+        public bool HasPersistentIndexes => db._options.Encryption is null;
 
         /// <summary>当前没有任何尾部变更的主索引；专用于一致快照内的批量投影。</summary>
         internal DiskIndex? UnchangedPrimaryIndex => db._primary.UnchangedBase;
+        /// <summary>本次快照可用于页缓存的字节预算。</summary>
+        internal long PageCacheBytes => db._options.CacheBytes;
+        /// <summary>直接从未变化的主索引读取模式目录，单次目录访问无需分配主键热点页。</summary>
+        /// <returns>受快照保护的模式字节，目录缺失时为空。</returns>
+        internal ReadOnlyMemory<byte> CatalogMemory()
+        {
+            if (db._primary.UnchangedBase is { Count: > 0, MinKey: -1 } index)
+            {
+                var entry = index.At(0);
+                if (entry.Key == -1)
+                    return IndexMemory(entry);
+            }
+            return ValueMemory(-1);
+        }
         /// <summary>当前数据文件的规范路径。</summary>
         public string Path => db._path;
         /// <summary>用于识别文件替换的存储代次。</summary>
@@ -486,6 +549,41 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                 throw new InvalidDataException("Invalid persistent record address.");
         }
 
+        /// <summary>按不可变主索引序号读取已提交值，连续行复用本次扫描的最后一个数据页。</summary>
+        /// <param name="item">主索引的记录地址和预期校验和。</param>
+        /// <param name="ordinal">记录在当前不可变主索引中的唯一序号。</param>
+        /// <param name="verified">当前索引实例独占的逐记录校验位。</param>
+        /// <param name="pageNumber">上次读取的数据页号。</param>
+        /// <param name="page">当前扫描持有的最后一个只读页。</param>
+        /// <returns>受快照保护的已校验行字节。</returns>
+        internal ReadOnlySpan<byte> PrimaryValue(DiskIndex.Item item, int ordinal, int[] verified, ref long pageNumber, ref byte[]? page)
+        {
+            ValidateAddress(item);
+            long number = item.Offset / PageSize;
+            int start = (int)(item.Offset % PageSize);
+            ReadOnlySpan<byte> value;
+            if (db._options.CacheBytes >= PageSize && item.Length <= PageSize - start)
+            {
+                if (number != pageNumber || page is null || page.Length < start + item.Length)
+                {
+                    page = db.Page(number, start + item.Length);
+                    pageNumber = number;
+                }
+                value = page.AsSpan(start, item.Length);
+            }
+            else
+                value = db.CopyValue(new(0, item.Offset, item.Length), null);
+            int mask = 1 << (ordinal & 31);
+            if (verified.Length == 0 || (Volatile.Read(ref verified[ordinal >> 5]) & mask) == 0)
+            {
+                if (Crc32.Compute(value) != item.Crc)
+                    throw new InvalidDataException($"Value checksum mismatch at {item.Offset}.");
+                if (verified.Length != 0)
+                    Interlocked.Or(ref verified[ordinal >> 5], mask);
+            }
+            return value;
+        }
+
         /// <summary>按主键建索引时合并相邻日志行的读取。分散或超大值沿用按记录定位的路径。</summary>
         /// <param name="tableId">当前扫描的表标识。</param>
         /// <param name="visit">处理一个索引项及其已校验的行内容，返回 false 时终止。</param>
@@ -513,7 +611,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                         }
                         start = item.Offset;
                         int count = (int)Math.Min(buffer.Length, db._scanOffset - start);
-                        ReadAt(db._handle, buffer.AsSpan(0, count), start);
+                        db.ReadLog(buffer.AsSpan(0, count), start);
                         end = start + count;
                     }
                     var bytes = buffer.AsSpan((int)(item.Offset - start), item.Length);
@@ -680,7 +778,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
     {
         int available = (int)Math.Min(PageSize, _scanOffset - page * PageSize);
         var bytes = new byte[available];
-        ReadAt(ReadHandle(), bytes, page * PageSize);
+        ReadLog(bytes, page * PageSize);
         if (_pages.TryAdd(page, bytes))
         {
             Interlocked.Increment(ref _cachedPages);
@@ -708,7 +806,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
     {
         var value = GC.AllocateUninitializedArray<byte>(e.Length);
         if (_options.CacheBytes < PageSize || value.Length > _options.CacheBytes)
-            ReadAt(ReadHandle(), value, e.Offset);
+            ReadLog(value, e.Offset);
         else
         {
             // 已缓存的尾页前缀保持不可变；追加记录发布后才请求更长前缀，
@@ -872,6 +970,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             byte[] frame = Encode(result.Mutations);
             try
             {
+                PrepareAppend();
                 long offset = _file.Position;
                 _file.Write(frame);
                 _file.Flush(false);
@@ -981,6 +1080,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
                             if (r.Frame is not null)
                             {
+                                PrepareAppend();
                                 long offset = _file.Position;
                                 _file.Write(r.Frame);
                                 _file.Flush(false);
@@ -995,6 +1095,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                     }
                     else
                     {
+                        PrepareAppend();
                         long offset = _file.Position;
                         bool unlock = _processMutex is null && _options.Durability == Durability.Full;
                         if (unlock)
@@ -1102,6 +1203,8 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         long fileLength = _file.Length;
         if (fileLength == 0)
         {
+            if (_file is EncryptedLogFile encrypted)
+                encrypted.FinishRecovery();
             _generation = Random.Shared.Next(1, int.MaxValue);
             WriteHeader(_file);
             _file.Flush(true);
@@ -1112,26 +1215,30 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         if (fileLength < HeaderSize)
             throw new InvalidDataException("Incomplete database header.");
         Span<byte> header = stackalloc byte[HeaderSize];
-        ReadAt(_handle, header, 0);
+        ReadLog(header, 0);
         if (!header[..8].SequenceEqual(Magic) || BinaryPrimitives.ReadInt32LittleEndian(header[8..]) != 1)
             throw new InvalidDataException("Unsupported database format.");
         int generation = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
         if (_scanOffset == 0 || generation != _generation || fileLength < _scanOffset)
         {
-            _primary.Clear();
-            _secondary = null;
-            _pages.Clear();
-            _pageOrder.Clear();
-            _cachedPages = 0;
-            _keyCounts.Clear();
-            _keyVersions.Clear();
+            if (_scanOffset != 0)
+            {
+                _primary.Clear();
+                _secondary = null;
+                _pages.Clear();
+                _pageOrder.Clear();
+                _cachedPages = 0;
+                _keyCounts.Clear();
+                _keyVersions.Clear();
+                _verifiedValues.Clear();
+                _verifiedCount = 0;
+            }
             _resetVersion = ++_version;
             _checkpointOffset = 0;
-            _verifiedValues.Clear();
             _scanOffset = HeaderSize;
             _generation = generation;
             _version++;
-            if (!_options.VerifyOnOpen)
+            if (!_options.VerifyOnOpen && _options.Encryption is null)
                 TryLoadCheckpoint(fileLength);
         }
 
@@ -1183,9 +1290,10 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         DiskIndex? replacement = null;
         try
         {
-            var entries = new DiskIndex.Item[_primary.Count];
+            var entries = _options.Encryption is null ? new DiskIndex.Item[_primary.Count] : null;
             int entryCount = 0;
-            using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+            using (FileStream output = _options.Encryption is { } credentials ? new EncryptedLogFile(temp, FileMode.Create, credentials)
+                : new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
             {
                 WriteHeader(output, unchecked(_generation + 1));
                 byte[] frame = new byte[1024 * 1024];
@@ -1223,12 +1331,14 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                     if (entry.Length > PageSize)
                     {
                         // 大值直接读入复用的事务帧，省去跨页记录的中间数组和逐页复制。
-                        ReadAt(ReadHandle(), destination, entry.Offset);
+                        ReadLog(destination, entry.Offset);
                         VerifyValue(entry, destination, id);
                     }
                     else
                         ReadValue(entry, id).CopyTo(destination);
-                    entries[entryCount++] = new(id, entry.Key, output.Position + position + OpHeader, entry.Length, entry.Crc);
+                    if (entries is not null)
+                        entries[entryCount] = new(id, entry.Key, output.Position + position + OpHeader, entry.Length, entry.Crc);
+                    entryCount++;
                     position += needed;
                     count++;
                 }
@@ -1240,14 +1350,18 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             MaintenanceStage?.Invoke("compact-data-synced");
             // 索引是可丢弃的旁路文件。先完成新数据及其索引，再替换数据文件；
             // 任一阶段崩溃时，代次不匹配的索引会被拒绝并从对应日志恢复。
-            if (entryCount != entries.Length)
+            if (entryCount != _primary.Count)
                 throw new InvalidDataException("Compaction entry count mismatch.");
-            long compactLength = new FileInfo(temp).Length;
-            DiskIndex.Write(_path + ".pidx", unchecked(_generation + 1), compactLength, File.GetLastWriteTimeUtc(temp).Ticks, CheckpointMetadata(), entries);
-            replacement = DiskIndex.Open(_path + ".pidx", unchecked(_generation + 1), compactLength)
-                ?? throw new IOException("Could not reopen the completed compacted index.");
-            MaintenanceStage?.Invoke("compact-index-synced");
-            _handle.Dispose();
+            if (entries is not null)
+            {
+                long compactLength = new FileInfo(temp).Length;
+                DiskIndex.Write(_path + ".pidx", unchecked(_generation + 1), compactLength, File.GetLastWriteTimeUtc(temp).Ticks, CheckpointMetadata(), entries);
+                replacement = DiskIndex.Open(_path + ".pidx", unchecked(_generation + 1), compactLength)
+                    ?? throw new IOException("Could not reopen the completed compacted index.");
+                MaintenanceStage?.Invoke("compact-index-synced");
+            }
+            if (_separateReadHandle)
+                _handle.Dispose();
             _file.Dispose();
             for (int attempt = 0; ; attempt++)
             {
@@ -1262,9 +1376,14 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
                 }
             }
 
-            _generation = unchecked(_generation + 1);
             MaintenanceStage?.Invoke("compact-data-replaced");
             _file = OpenFile();
+            if (replacement is null)
+            {
+                Recover();
+                return;
+            }
+            _generation = unchecked(_generation + 1);
             _file.Position = _file.Length;
             _primary.Load(replacement);
             replacement = null;
@@ -1316,7 +1435,8 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
             finally
             {
                 _primary.Dispose();
-                _handle.Dispose();
+                if (_separateReadHandle)
+                    _handle.Dispose();
                 _file.Dispose();
                 _coordView?.Dispose();
                 _coordMap?.Dispose();

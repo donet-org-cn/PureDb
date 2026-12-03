@@ -20,6 +20,11 @@ public enum DatabaseAccess
 /// <summary>原生文件存储的访问方式、缓存、写入队列和恢复选项。</summary>
 public sealed class DatabaseOptions
 {
+    /// <summary>可选的原生数据库静态加密凭据，用于主文件、压缩和备份。</summary>
+    public DatabaseEncryption? Encryption
+    {
+        get; init;
+    }
     /// <summary>文件访问方式；默认独占，多个进程访问同一文件时使用 Shared。</summary>
     public DatabaseAccess Access { get; init; } = DatabaseAccess.Exclusive;
     /// <summary>数据页缓存预算，单位为字节；默认 64 MiB，0 表示不缓存数据页。</summary>

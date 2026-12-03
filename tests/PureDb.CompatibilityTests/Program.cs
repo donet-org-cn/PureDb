@@ -109,6 +109,21 @@ await Test("exclusive byte-range locks conflict with native and managed connecti
     try { Check(await holder.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20))=="READY","native reader worker"); await Reject<IOException>(()=>Task.Run(()=>{using var db=Open(reverse,new(){LockTimeout=TimeSpan.Zero});})); }
     finally { if(!holder.HasExited)holder.Kill(entireProcessTree:true);await holder.WaitForExitAsync(); }
 });
+await Test("standard SQLite remains readable when native encryption is requested on a compatibility connection", async () =>
+{
+    string path = NewPath("standard-format");
+    Seed(path);
+    byte[] original = File.ReadAllBytes(path);
+    using var connection = new SqliteConnection("Data Source=" + path)
+    {
+        LinuxExclusiveProcess = OperatingSystem.IsLinux(),
+        Encryption = DatabaseEncryption.FromKey(RandomNumberGenerator.GetBytes(32))
+    };
+    await Reject<NotSupportedException>(() => { connection.Open(); return Task.CompletedTask; });
+    Check(connection.State == ConnectionState.Closed && original.AsSpan().SequenceEqual(File.ReadAllBytes(path)), "native encryption modified a standard SQLite file");
+    using var reader = new Sqlite(path, Durability.Full, configure: false);
+    Check(Equals(Scalar(reader, "PRAGMA integrity_check"), "ok"), "SQLite rejected the original file");
+});
 await Test("unsupported WAL, aliases, native JSONB and dynamic values fail safely", async () =>
 {
     foreach(var (name,sql) in new[]{("wal","PRAGMA journal_mode=WAL"),("alias","CREATE TABLE bad(id INT PRIMARY KEY)"),("jsonb","CREATE TABLE bad(id INTEGER PRIMARY KEY,b JSONB)")})

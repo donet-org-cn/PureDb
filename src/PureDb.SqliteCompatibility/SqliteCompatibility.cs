@@ -78,6 +78,8 @@ public sealed class SqliteConnection : PureDbConnection
     /// <returns>当前配置对应的对象；由调用方按其生命周期约定使用和释放。</returns>
     protected override SqlDatabase OpenDatabase(string path, SqlDatabaseOptions options)
     {
+        if (options.Storage.Encryption is not null)
+            throw new NotSupportedException("Native PureDb encryption cannot be used on a standard SQLite file.");
         if (options.Storage.Access != DatabaseAccess.Exclusive || options.Storage.Durability != Durability.Full)
             throw new NotSupportedException("SQLite compatibility phase 1 requires Access=Exclusive;Durability=Full.");
         return SqliteCompatibility.Open(path, new()

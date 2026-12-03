@@ -89,8 +89,12 @@ using (var native = new SqlDatabase(FileFor("backup-source.pdb")))
     await native.ExecuteAsync("CREATE TABLE b(id INTEGER PRIMARY KEY,n INTEGER);INSERT INTO b VALUES(1,5)");
     native.Backup(FileFor("backup-copy.pdb"));
 }
+var backupKey = DatabaseEncryption.FromKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 using (var restored = new SqlDatabase(FileFor("backup-copy.pdb")))
 {
     Check(Equals(restored.Query("SELECT n FROM b WHERE id BETWEEN 0 AND 10 ORDER BY id DESC LIMIT 1").Rows[0][0], 5L), "native backup primary range");
+    restored.BackupEncrypted(FileFor("encrypted-copy.pdb"), backupKey);
 }
+using (var restored = new SqlDatabase(FileFor("encrypted-copy.pdb"), new() { Storage = new() { Encryption = backupKey } }))
+    Check(Equals(restored.Query("SELECT n FROM b WHERE id=1").Rows[0][0], 5L), "encrypted native backup");
 Console.WriteLine($"PASS {groups} AOT feature groups; dynamic code={System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}; {root}");

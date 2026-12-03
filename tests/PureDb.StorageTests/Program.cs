@@ -30,6 +30,12 @@ async Task Reject<T>(Func<Task> action)
 }
 
 int passed = 0;
+if (args is ["--encryption"])
+{
+    await EncryptionChecks.Run(folder);
+    Console.WriteLine("PASS native encryption");
+    return;
+}
 if (args.Length == 3 && args[0] == "--io-limit")
 {
     await IoLimitChecks.Run(args[1], args[2]);
@@ -78,6 +84,7 @@ if (args.Length == 3 && args[0] == "--maintenance-worker")
     return;
 }
 
+await Test("native encrypted KV, SQL, ADO, shared writes, tamper detection, backup and recovery", () => EncryptionChecks.Run(folder));
 await Test("paged primary index, boundary keys, writes, deletes and compaction", async () =>
 {
     string path = Path.Combine(folder, "primary.pdb");
@@ -553,6 +560,43 @@ await Test("limited persistent ranges retain exact bounds across duplicates, ske
                 Check(actual.Plan.StartsWith("PersistentIndex"), "persistent range path not exercised: " + filter.Sql);
                 Check(actual.Rows.Select(r => ((long)r[0]!, (long)r[1]!)).SequenceEqual(expected.Skip(page.Skip).Take(page.Take).Select(r => ((long)r.id, r.key))), "limited boundary mismatch: " + filter.Sql);
             }
+});
+await Test("verified primary ranges isolate rows, projected BLOBs and compacted generations", async () =>
+{
+    string path = Path.Combine(folder, "verified-primary-range.pdb");
+    byte[] marker = "range-checksum-867df05"u8.ToArray();
+    using (var db = new SqlDatabase(path))
+    {
+        await db.ExecuteAsync("CREATE TABLE t(id INTEGER PRIMARY KEY,b BLOB);INSERT INTO t VALUES(1,X'ABCD'),(2,X'1234')");
+        await db.ExecuteAsync("INSERT INTO t VALUES(3,@b)", new Dictionary<string, object?> { ["b"] = marker });
+    }
+    var timestamp = File.GetLastWriteTimeUtc(path);
+    byte[] original = File.ReadAllBytes(path);
+    int at = original.AsSpan().IndexOf(marker);
+    Check(at >= 0, "missing corruption fixture");
+    byte[] damaged = original.ToArray();
+    damaged[at] ^= 1;
+    File.WriteAllBytes(path, damaged);
+    File.SetLastWriteTimeUtc(path, timestamp);
+    const string first = "SELECT b,b FROM t WHERE id>=1 ORDER BY id LIMIT 2";
+    using (var db = new SqlDatabase(path))
+    {
+        var rows = db.Query(first);
+        Check(rows.Plan.StartsWith("PersistentIndexRangeSeek") && rows.Rows.Count == 2, "primary disk path not exercised");
+        ((byte[])rows.Rows[0][0]!)[0] = 0;
+        Check(((byte[])rows.Rows[0][1]!)[0] == 0xAB && ((byte[])db.Query(first).Rows[0][0]!)[0] == 0xAB, "primary BLOB projection aliases cached data");
+        await Reject<InvalidDataException>(() => Task.FromResult(db.Query("SELECT b FROM t WHERE id>=3 ORDER BY id LIMIT 1")));
+    }
+    File.WriteAllBytes(path, original);
+    File.SetLastWriteTimeUtc(path, timestamp);
+    using (var db = new SqlDatabase(path))
+    {
+        Check(((byte[])db.Query(first).Rows[0][0]!)[0] == 0xAB, "wrong restored row");
+        await db.ExecuteAsync("UPDATE t SET b=X'EE' WHERE id=1;DELETE FROM t WHERE id=2");
+        await db.CompactAsync();
+        var rows = db.Query(first).Rows;
+        Check(rows.Count == 2 && ((byte[])rows[0][0]!).SequenceEqual(new byte[] { 0xEE }) && ((byte[])rows[1][0]!).SequenceEqual(marker), "primary rows stale after compaction");
+    }
 });
 await Test("small budget page eviction preserves concurrent values, tail growth and compaction", async () =>
 {

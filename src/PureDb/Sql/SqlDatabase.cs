@@ -175,6 +175,17 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
             throw new NotSupportedException("Native backup requires the native backend; use ExportSqlite for a SQLite snapshot.");
         storage.Backup(destination, cancellationToken);
     }
+
+    /// <summary>以目标凭据发布原生 SQL 库的加密快照，可用于明文迁移或密钥轮换。</summary>
+    /// <param name="destination">尚不存在的原生目标路径。</param>
+    /// <param name="encryption">目标文件密钥或口令。</param>
+    /// <param name="cancellationToken">备份发布前可取消。</param>
+    public void BackupEncrypted(string destination, DatabaseEncryption encryption, CancellationToken cancellationToken = default)
+    {
+        if (_storage is not Database storage)
+            throw new NotSupportedException("Encrypted native backup requires the native backend.");
+        storage.BackupEncrypted(destination, encryption, cancellationToken);
+    }
     /// <summary>按模式记录版本读取或复用不可变 SQL 目录。</summary>
     /// <param name = "snapshot">在当前存储保护期内有效的已提交快照。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
@@ -184,10 +195,10 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
         {
             if (_catalogVersion != snapshot.KeyVersion(-1) || _catalog is null)
             {
-                var record = snapshot.Get(-1);
-                if (record is null && snapshot.Count != 0)
+                var bytes = snapshot is Database.Snapshot native ? native.CatalogMemory() : snapshot.ValueMemory(-1);
+                if (bytes.IsEmpty && snapshot.Count != 0)
                     throw new SqlException("This is a key/value database, not a SQL database; use a dedicated SQL file");
-                _catalog = record is null ? new() : snapshot.HasPersistentIndexes ? SqlAst.LoadCached(record.Value) : SqlAst.Load(record.Value);
+                _catalog = bytes.IsEmpty ? new() : snapshot.HasPersistentIndexes ? SqlAst.LoadCached(bytes.Span) : SqlAst.Load(bytes.Span);
                 _catalogVersion = snapshot.KeyVersion(-1);
             }
 

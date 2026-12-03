@@ -72,7 +72,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
                 try
                 {
                     using (var w = new SqliteFileWriter(initial))
-                        w.Finish([]);
+                        w.Finish([], durable: false);
                     using var input = File.OpenRead(initial);
                     input.CopyTo(_file);
                     _file.Flush(true);
@@ -247,7 +247,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
                 {
                     temp = Temp();
                     var overlay = new Overlay(this, changes);
-                    SqlDatabase.WriteSqliteSnapshot(overlay, catalog, temp, token, unchecked(_reader.ChangeCounter + 1), unchecked(_reader.SchemaCookie + 1), _reader.UserVersion, _reader.ApplicationId, _reader.PageSize, _reader.TextEncoding);
+                    SqlDatabase.WriteSqliteSnapshot(overlay, catalog, temp, token, unchecked(_reader.ChangeCounter + 1), unchecked(_reader.SchemaCookie + 1), _reader.UserVersion, _reader.ApplicationId, _reader.PageSize, _reader.TextEncoding, durable: false);
                     token.ThrowIfCancellationRequested();
                     // 取消只影响准入边界；开始持久化后必须完成事务或完成回滚。
                     CommitStage?.Invoke("before-image-commit");
@@ -353,7 +353,13 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
     /// <param name="table">当前操作的不可变表模式。</param>
     /// <param name="row">按模式列序排列的当前行值。</param>
     /// <returns>本次编码或复制得到的字节数组。</returns>
-    private byte[] Encode(SqlTable table, SqliteFileReader.Row row)
+    private static byte[] Encode(SqlTable table, SqliteFileReader.Row row) => SqlCodec.Encode(ValidatedValues(table, row));
+
+    /// <summary>还原 SQLite 物理行并校验类型和约束，返回由调用方持有的列值。</summary>
+    /// <param name="table">源表的列定义。</param>
+    /// <param name="row">刚从 SQLite 表页解码的独占行。</param>
+    /// <returns>补全 rowid 和缺省列的行值。</returns>
+    private static object?[] ValidatedValues(SqlTable table, SqliteFileReader.Row row)
     {
         if (row.Id < 0 || row.Id >= 1L << 40)
             throw new NotSupportedException("Phase 1 requires nonnegative INTEGER PRIMARY KEY below 2^40.");
@@ -388,7 +394,7 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
             }
         }
 
-        return SqlCodec.Encode(values);
+        return values;
     }
 
     /// <summary>是否支持原生持久化索引；兼容或叠加快照可关闭专用路径。</summary>
@@ -613,6 +619,38 @@ internal sealed class SqliteStorage : ISqlStorage, ISqlSnapshot
         /// <param name="key">用于查询或统计的内部表键或索引键。</param>
         /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
         public IEnumerable<long> Ids(long key) => source.Ids(key).Where(id => !changes.ContainsKey(id)).Concat(changes.Values.Where(m => !m.IsDelete && m.IndexKey == key).Select(m => m.Id)).Order();
+        /// <summary>顺序归并旧表页和已排序的事务行，避免为未变更行重新定位和编码。</summary>
+        /// <param name="table">本次将发布的表模式。</param>
+        /// <returns>按 rowid 排列的最终行值。</returns>
+        public IEnumerable<object?[]> ImageRows(SqlTable table)
+        {
+            using var pending = changes.Values.Where(m => !m.IsDelete && m.IndexKey == table.Id).OrderBy(m => m.Id).GetEnumerator();
+            bool more = pending.MoveNext();
+            if (source._roots.TryGetValue(table.Id, out var existing))
+            {
+                foreach (var row in source._reader.Table(existing.Page))
+                {
+                    var values = ValidatedValues(existing.Table, row);
+                    long id = ((long)table.Id << 40) | row.Id;
+                    while (more && pending.Current.Id <= id)
+                    {
+                        yield return SqlCodec.Decode(pending.Current.Value.Span, table.Columns.Count);
+                        more = pending.MoveNext();
+                    }
+                    if (!changes.ContainsKey(id))
+                    {
+                        if (values.Length != table.Columns.Count)
+                            throw new InvalidDataException("SQLite image row does not match the target schema.");
+                        yield return values;
+                    }
+                }
+            }
+            while (more)
+            {
+                yield return SqlCodec.Decode(pending.Current.Value.Span, table.Columns.Count);
+                more = pending.MoveNext();
+            }
+        }
         /// <summary>取得记录的只读内存；不得修改或越过所属读取保护期持有。</summary>
         /// <param name="id">原生记录 ID 或受支持的整数主键。</param>
         /// <returns>只读字节内存；不得修改，且必须遵守所属存储的生命周期。</returns>

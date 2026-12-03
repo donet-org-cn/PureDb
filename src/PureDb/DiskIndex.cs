@@ -20,6 +20,18 @@ internal sealed class DiskIndex : IDisposable
     private readonly ConcurrentDictionary<int, byte[]> _pages = new();
     private readonly ConcurrentQueue<int> _order = new();
     private int _cachedPageCount;
+    private int[]? _verifiedRecords;
+    /// <summary>为不可变主索引按序号记住已校验的日志值，空间最多占用指定页缓存预算的六十四分之一。</summary>
+    /// <param name="cacheBytes">打开数据库时配置的页缓存字节数。</param>
+    /// <returns>每条索引项对应一位；预算不足时返回空数组并逐次校验。</returns>
+    internal int[] VerificationBits(long cacheBytes)
+    {
+        if (Volatile.Read(ref _verifiedRecords) is { } existing)
+            return existing;
+        int words = (int)(((long)Count + 31) / 32);
+        int[] bits = words <= cacheBytes / (64 * sizeof(int)) ? new int[words] : [];
+        return Interlocked.CompareExchange(ref _verifiedRecords, bits, null) ?? bits;
+    }
     private readonly long _start;
     private readonly (long Key, int Ordinal)[] _fences;
     /// <summary>不可变索引中的条目数量。</summary>
@@ -89,7 +101,10 @@ internal sealed class DiskIndex : IDisposable
         try
         {
             handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.RandomAccess);
-            var h = new byte[PageSize];
+            long fileLength = RandomAccess.GetLength(handle);
+            if (fileLength < PageSize)
+                return null;
+            var h = new byte[(int)Math.Min(fileLength, PageSize + 128)];
             ReadExactly(handle, h, 0);
             if (!h.AsSpan(0, 8).SequenceEqual("PDBIDX03"u8) || Crc32.Compute(h.AsSpan(0, 4092)) != BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4092)))
                 return null;
@@ -97,10 +112,12 @@ internal sealed class DiskIndex : IDisposable
             long source = BinaryPrimitives.ReadInt64LittleEndian(h.AsSpan(16)), stamp = BinaryPrimitives.ReadInt64LittleEndian(h.AsSpan(24));
             int size = BinaryPrimitives.ReadInt32LittleEndian(h.AsSpan(32));
             long start = BinaryPrimitives.ReadInt64LittleEndian(h.AsSpan(40));
-            if (gen != generation || source < 16 || source > length || time is long t && source == length && t != stamp || count < 0 || size < 0 || size > 64 * 1024 * 1024 || start != PageSize + ((long)size + 4095) / 4096 * 4096 || RandomAccess.GetLength(handle) != start + ((long)count + PerPage - 1) / PerPage * PageSize)
+            if (gen != generation || source < 16 || source > length || time is long t && source == length && t != stamp || count < 0 || size < 0 || size > 64 * 1024 * 1024 || start != PageSize + ((long)size + 4095) / 4096 * 4096 || fileLength != start + ((long)count + PerPage - 1) / PerPage * PageSize)
                 return null;
             var metadata = new byte[size];
-            ReadExactly(handle, metadata, PageSize);
+            int prefix = Math.Min(size, h.Length - PageSize);
+            h.AsSpan(PageSize, prefix).CopyTo(metadata);
+            ReadExactly(handle, metadata.AsSpan(prefix), PageSize + prefix);
             if (Crc32.Compute(metadata) != BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(36)))
                 return null;
             (long Key, int Ordinal)[] fences = [];

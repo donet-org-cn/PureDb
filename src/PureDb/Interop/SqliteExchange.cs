@@ -60,6 +60,21 @@ public sealed partial class SqlDatabase
     /// <param name="pageSize">目标文件页大小，原地写入时保持源页尺寸。</param>
     /// <param name="textEncoding">目标文件文本编码，原地写入时保持源编码。</param>
     internal static void WriteSqliteSnapshot(ISqlSnapshot snapshot, SqlCatalog catalog, string temp, CancellationToken cancellationToken = default, uint changeCounter = 1, uint schemaCookie = 1, uint userVersion = 0, uint applicationId = 0, int pageSize = 4096, Encoding? textEncoding = null)
+        => WriteSqliteSnapshot(snapshot, catalog, temp, cancellationToken, changeCounter, schemaCookie, userVersion, applicationId, pageSize, textEncoding, true);
+
+    /// <summary>用有序行流写出对外发布或当前事务私有的完整 SQLite 镜像。</summary>
+    /// <param name="snapshot">受读锁保护的快照。</param>
+    /// <param name="catalog">快照的 SQL 模式。</param>
+    /// <param name="temp">新镜像路径。</param>
+    /// <param name="cancellationToken">写入期间的取消信号。</param>
+    /// <param name="changeCounter">数据变化计数器。</param>
+    /// <param name="schemaCookie">模式版本。</param>
+    /// <param name="userVersion">应用自定义版本。</param>
+    /// <param name="applicationId">应用标识。</param>
+    /// <param name="pageSize">SQLite 文件页大小。</param>
+    /// <param name="textEncoding">SQLite 文件文本编码。</param>
+    /// <param name="durable">发布独立导出时同步镜像。事务私有镜像由回滚日志和主库的刷盘保护。</param>
+    internal static void WriteSqliteSnapshot(ISqlSnapshot snapshot, SqlCatalog catalog, string temp, CancellationToken cancellationToken, uint changeCounter, uint schemaCookie, uint userVersion, uint applicationId, int pageSize, Encoding? textEncoding, bool durable)
     {
         using var writer = new SqliteFileWriter(temp, pageSize, textEncoding);
         var schema = new List<object?[]>();
@@ -67,19 +82,14 @@ public sealed partial class SqlDatabase
         foreach (var table in catalog.Tables)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var rows = snapshot.Ids(table.Id).Select(id => SqlCodec.Decode(snapshot.Value(id), table.Columns.Count)).ToArray();
+            var rows = snapshot.ImageRows(table).ToArray();
             // SQLite JSONB 与 PJB1 编码不同，导出时转换为可移植的 JSON 文本。
             foreach (var row in rows)
                 for (int c = 0; c < row.Length; c++)
                     if (table.Columns[c].Type == "JSONB" && row[c] is { } value)
                         row[c] = SqlJsonFunctions.Canonical(value);
             string ddl = SqliteSchema.Table(table);
-            uint root = writer.Table(rows.Select(row =>
-            {
-                var copy = row.ToArray();
-                copy[table.Primary] = null;
-                return ((long)row[table.Primary]!, copy);
-            }));
+            uint root = writer.Table(rows.Select(row => ((long)row[table.Primary]!, row)), table.Primary);
             schema.Add(["table", table.Name, table.Name, (long)root, ddl]);
             var indexes = table.Indexes.ToList();
             for (int c = 0; c < table.Columns.Count; c++)
@@ -127,7 +137,7 @@ public sealed partial class SqlDatabase
             schema.Add(["view", view.Name, view.Name, 0L, "CREATE VIEW " + QuoteIdentifier(view.Name) + (view.Columns is null ? "" : "(" + string.Join(',', view.Columns.Select(QuoteIdentifier)) + ")") + " AS " + view.Sql]);
         foreach (var trigger in catalog.Triggers)
             schema.Add(["trigger", trigger.Name, trigger.Table, 0L, trigger.Sql]);
-        writer.Finish(schema, changeCounter, schemaCookie, userVersion, applicationId);
+        writer.Finish(schema, durable, changeCounter, schemaCookie, userVersion, applicationId);
     }
 
     /// <summary>按 SQLite 二进制排序比较索引值，文本使用目标文件编码的字节顺序。</summary>
