@@ -1,15 +1,27 @@
-name: Stable ARM64 comparison
+name: Stable platform comparison
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Native benchmark runner
+        type: choice
+        default: linux
+        options: [linux, windows]
   push:
-    branches: [codex/verify-1.0.0]
+    branches: [codex/verify-1.0.0, codex/verify-windows-1.0.0]
 permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (github.ref_name == 'codex/verify-windows-1.0.0' || inputs.platform == 'windows') && 'windows-latest' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
+    outputs:
+      platform: ${{ steps.platform.outputs.name }}
     steps:
+      - id: platform
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then echo 'name=windows' >> "$GITHUB_OUTPUT"; else echo 'name=linux' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
@@ -25,20 +37,34 @@ jobs:
           python-version: '3.12'
       - run: dotnet build artifacts/baseline/src/PureDb.SqliteCompatibility -c Release
       - run: dotnet build PureDb.slnx -c Release
-      - run: python scripts/run-stable-platform.py artifacts/baseline/src/PureDb.SqliteCompatibility/bin/Release/net10.0 artifacts/arm64-release --platform-only
+      - name: Pack and exercise the measured Windows assemblies
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          dotnet pack src/PureDb -c Release --no-build -o artifacts/packages
+          dotnet pack src/PureDb.SqliteCompatibility -c Release --no-build -o artifacts/packages
+          python scripts/verify-packages.py
+          python scripts/package-smoke.py
+          python scripts/package-aot-smoke.py --rid win-x64
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: windows-measured-packages-1.0.0
+          path: artifacts/packages/*.nupkg
+      - run: python scripts/run-stable-platform.py artifacts/baseline/src/PureDb.SqliteCompatibility/bin/Release/net10.0 artifacts/platform-release --platform-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-arm64-1.0.0
+          name: stable-${{ steps.platform.outputs.name }}-1.0.0
           path: |
-            benchmarks/results/stable/1.0.0/linux.json
-            artifacts/arm64-release/*.log
-            artifacts/arm64-release/aot/manifest.json
-            artifacts/arm64-release/aot/*.run.log
-            artifacts/arm64-release/io/result.json
-            artifacts/arm64-release/native-format/result.json
+            benchmarks/results/stable/1.0.0/${{ steps.platform.outputs.name }}.json
+            artifacts/platform-release/*.log
+            artifacts/platform-release/aot/manifest.json
+            artifacts/platform-release/aot/*.run.log
+            artifacts/platform-release/io/result.json
+            artifacts/platform-release/native-format/result.json
   record:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/verify-1.0.0'
+    if: github.event_name == 'push'
     needs: compare
     runs-on: ubuntu-latest
     permissions:
@@ -47,16 +73,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/download-artifact@v4
         with:
-          name: linux-arm64-1.0.0
-          path: artifacts/arm64-record
+          name: stable-${{ needs.compare.outputs.platform }}-1.0.0
+          path: artifacts/platform-record
       - name: Record measured samples on the validation branch
         run: |
-          sample=benchmarks/results/stable/1.0.0/linux.json
-          cp "artifacts/arm64-record/$sample" "$sample"
+          sample=benchmarks/results/stable/1.0.0/${{ needs.compare.outputs.platform }}.json
+          cp "artifacts/platform-record/$sample" "$sample"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- "$sample"
           if ! git diff --cached --quiet; then
-            git commit -m 'Record native Linux ARM64 measurements for 1.0.0'
+            git commit -m 'Record native ${{ needs.compare.outputs.platform }} measurements for 1.0.0'
             git push origin "HEAD:$GITHUB_REF"
           fi
