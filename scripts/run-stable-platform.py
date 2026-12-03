@@ -38,7 +38,14 @@ def run(name, *command):
     with log.open("w", encoding="utf-8") as out:
         result = subprocess.run(list(map(str, command)), stdout=out, stderr=subprocess.STDOUT)
     if result.returncode:
-        print(log.read_text(encoding="utf-8", errors="replace")[-6000:], file=sys.stderr)
+        tail = log.read_text(encoding="utf-8", errors="replace")[-6000:]
+        print(tail, file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            markers = ("Exception", "Error", "assert ", "failed", "No space left")
+            lines = [line.strip() for line in tail.splitlines() if any(marker in line for marker in markers)]
+            detail = "\n".join(lines[-6:])[:2000] or f"Exit code {result.returncode}"
+            detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error file=scripts/run-stable-platform.py,title=Release test ({name})::{detail}", flush=True)
         raise SystemExit(result.returncode)
 
 
