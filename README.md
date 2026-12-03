@@ -6,7 +6,7 @@
 
 PureDb 使用 C# 和 .NET 10 标准库实现嵌入式数据库，提供 KV、SQL、JOIN、JSON、事务、多线程写入、多进程访问和 ADO.NET。核心与可选 SQLite 文件兼容库均无原生库和第三方 NuGet 依赖。
 
-**本次发布目标为 `1.0.0`，核心包与 SQLite 文件兼容包同版。** 原生 KV、SQL 和 ADO.NET 支持数据库加密。热主键范围查询可以复用已经校验的数据页，SQLite 兼容包以有序行流构造完整镜像，压缩后的首次打开减少了文件句柄和索引读取。分项耗时、SQLite 领先的场景及验证平台见[正式版实测](docs/STABLE-PERFORMANCE.md)。
+**核心包和 SQLite 文件兼容包的版本均为 `1.0.0`。** 原生 KV、SQL 和 ADO.NET 支持数据库加密。热主键范围查询可以复用已经校验的数据页，SQLite 兼容包以有序行流构造完整镜像，压缩后的首次打开减少了文件句柄和索引读取。分项耗时、SQLite 领先的场景及验证平台见[正式版实测](docs/STABLE-PERFORMANCE.md)。
 
 [SQL 支持清单](docs/SQL-SUPPORT.md) · [安装与使用](docs/USAGE.md) · [数据库加密](docs/ENCRYPTION.md) · [ADO.NET](docs/ADO.NET.md) · [SQLite 文件兼容](docs/SQLITE-COMPATIBILITY.md) · [1.0.0 实测](docs/STABLE-PERFORMANCE.md) · [rc.1 十万 / 百万行](docs/SCALE-PERFORMANCE.md) · [自动发布](docs/RELEASING.md)
 

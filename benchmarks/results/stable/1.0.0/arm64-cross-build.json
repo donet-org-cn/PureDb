@@ -1,18 +1,18 @@
 {
-  "ProductCommit": "a110ac27d6878438e6b07e041b21c67e03d08d49",
+  "ProductCommit": "9a37337ccda5f1948414188029ad914ab9377cf1",
   "BuildOS": "Windows",
   "BuildArchitecture": "AMD64",
   "RuntimeTarget": ".NETCoreApp,Version=v10.0/linux-arm64",
   "Frameworks": [
     {
       "name": "Microsoft.NETCore.App",
-      "version": "10.0.13"
+      "version": "10.0.15"
     }
   ],
   "Class": "ELF64",
   "ByteOrder": "little-endian",
   "ElfMachine": 183,
   "NativeExecution": false,
-  "ApplicationSHA256": "F4191B4F2430D2C4108C92576478318E2E9B30E51BD9D84CDC136F7205B1B993",
-  "AppHostSHA256": "15879071EF0C31480AB594FDC506934E4B29EA2B3B71C2B359B99FA58054D74D"
+  "ApplicationSHA256": "6C6B06AC292D9290CDD03988401F4059CB17CFED96FF39D267A59589F647AB20",
+  "AppHostSHA256": "550BEE3478C7AFE3688AC8D11450E8308DEBFB9940D6C33B2D5C831D7010DCBA"
 }
