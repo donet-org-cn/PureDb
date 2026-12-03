@@ -1,0 +1,17 @@
+{
+  "ProductCommit": "de3cb32ea55aa3b417c32654f32e84aecbcf4b39",
+  "BuildOS": "Windows",
+  "BuildArchitecture": "AMD64",
+  "RuntimeTarget": ".NETCoreApp,Version=v10.0/linux-arm64",
+  "Frameworks": [
+    {
+      "name": "Microsoft.NETCore.App",
+      "version": "10.0.13"
+    }
+  ],
+  "Class": "ELF64",
+  "ByteOrder": "little-endian",
+  "ElfMachine": 183,
+  "NativeExecution": false,
+  "ApplicationSHA256": "15879071EF0C31480AB594FDC506934E4B29EA2B3B71C2B359B99FA58054D74D"
+}

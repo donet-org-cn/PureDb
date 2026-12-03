@@ -48,6 +48,7 @@ if not a.fixture:
     run("fixture", "dotnet", "benchmarks/PureDb.QueryBenchmarks/bin/Release/net10.0/PureDb.QueryBenchmarks.dll",
         "100000", "1", fixture, "--create", "--verify-only")
 run("correctness", py, "scripts/test.py", fixture)
+run("soak", "dotnet", "tests/PureDb.StorageTests/bin/Release/net10.0/PureDb.StorageTests.dll", "--soak", "1000000")
 if host == "linux":
     run("partial-write", py, "scripts/test-io-limits.py", "--output", work / "io")
 run("focus", py, "scripts/run-stable-targets.py", before, work / "focus", "--rounds", "7")

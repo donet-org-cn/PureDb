@@ -10,10 +10,14 @@ for name in ['PureDb','PureDb.SqliteCompatibility']:
   meta=tree.find('n:metadata',ns)
   assert meta.findtext('n:id',namespaces=ns)==name
   assert meta.findtext('n:version',namespaces=ns)==version
+  if version=='1.0.0':
+   description=meta.findtext('n:description',namespaces=ns).lower()
+   assert 'preview' not in description and 'release candidate' not in description
   assert meta.findtext('n:license',namespaces=ns)=='MIT'
   assert meta.findtext('n:readme',namespaces=ns)=='README.md'
   assert {'README.md','LICENSE','THIRD-PARTY-NOTICES.md'}<=set(z.namelist())
-  assert 'lib/net10.0/'+name+'.dll' in z.namelist()
+  assembly=z.read('lib/net10.0/'+name+'.dll')
+  assert assembly==(root/'src'/name/'bin/Release/net10.0'/(name+'.dll')).read_bytes()
   documentation=ET.fromstring(z.read('lib/net10.0/'+name+'.xml'))
   assert any('\u4e00'<=c<='\u9fff' for c in ''.join(documentation.itertext())), 'Missing Chinese XML documentation'
   assert all(len(m.findall('summary'))<=1 for m in documentation.findall('./members/member')), 'Duplicate XML summaries in a partial type'

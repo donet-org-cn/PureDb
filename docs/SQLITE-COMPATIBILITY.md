@@ -1,6 +1,8 @@
 # 可选的纯 .NET SQLite 文件兼容库
 
-安装 `PureDb.SqliteCompatibility` `1.0.0-preview.3`。它依赖同版本 PureDb，核心不反向依赖兼容库；两个包均无原生依赖。原生 SQLite 只参与测试与性能对照。
+本次兼容包 `PureDb.SqliteCompatibility` 的版本为 `1.0.0`，依赖同版本核心包。两个包都使用托管代码。默认完整镜像按 rowid 归并旧行和本次变更，读写小页时合并连续 I/O。六项标准 SQLite 文件操作的实测见[正式版性能报告](STABLE-PERFORMANCE.md)。
+
+文件保持标准 SQLite 3 格式，可由原版 SQLite 直接打开。启用原生加密、备份换密钥及导出明文 SQLite 的方法见[加密说明](ENCRYPTION.md)。
 
 ```csharp
 using var db = PureDb.SqliteCompatibility.SqliteCompatibility.Open("existing.sqlite");
@@ -9,7 +11,7 @@ var rows = db.Query("SELECT id FROM users LIMIT 20");
 
 Linux 使用独立进程，显式设置 `new SqliteCompatibilityOptions { LinuxExclusiveProcess = true }`。该选项要求同一进程没有其他库或原生句柄同时打开这个文件；POSIX 文件锁具有进程级语义。Windows 使用 SQLite 字节范围锁，连接存续期间独占文件。当前并不提供 SQLite 原生的并发读写体验。
 
-| 能力 | preview.3 支持范围 | 限制 |
+| 能力 | 1.0.0 支持范围 | 限制 |
 | --- | --- | --- |
 | 文件页 | 512、1024、2048、4096、8192、16384、32768、65536 字节 | 保留原页大小；reserved bytes 必须为 0 |
 | 文本编码 | UTF-8、UTF-16LE、UTF-16BE | 保留编码，BINARY 排序及文本/BLOB 转换使用该编码 |

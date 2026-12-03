@@ -1,5 +1,7 @@
 # PureDb rc.1：稳定性与正式发布评估
 
+本文保留 rc.1 的原始验收记录。1.0.0 的构建、平台和重测结果见[正式版实测](STABLE-PERFORMANCE.md)，原生密文的适用范围见[加密说明](ENCRYPTION.md)。
+
 **当前结论：作为 `1.0.0-rc.1` 候选版交付，尚不标为无条件可替换 SQLite 的生产正式版。** 这次已经完成可复算的性能优化、兼容性修复和故障验证；仍有明确的功能、资源与设备故障边界。版本标签不能代替这些证据。
 
 [当前完整性能、CPU 与 RSS](RC-PERFORMANCE.md) · [十万 / 百万行及文件大小](SCALE-PERFORMANCE.md) · [SQL 支持和不支持清单](SQL-SUPPORT.md) · [原地 SQLite 文件边界](SQLITE-COMPATIBILITY.md)

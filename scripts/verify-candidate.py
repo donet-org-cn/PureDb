@@ -1,8 +1,11 @@
 """校验当前候选版报告的原始样本、缓存预算、哈希、算术及稳定性证据。"""
 import hashlib
+import io
 import json
 from pathlib import Path
 import statistics
+import subprocess
+import zipfile
 
 root=Path(__file__).resolve().parents[1]
 read=lambda p:json.loads(p.read_text(encoding="utf-8-sig"))
@@ -48,9 +51,13 @@ for key,platform in [("windows","Windows x64"),("linux","Linux ARM64")]:
 assert len(hashes)==1
 frozen=read(stability/"frozen-core-inputs.json")
 assert frozen["AfterCoreSHA256"]==next(iter(hashes))
-for name,expected in frozen["SourceSHA256"].items():
-    normalized=(root/name).read_text(encoding="utf-8-sig").replace("\r\n","\n")
-    assert hashlib.sha256(normalized.encode("utf-8")).hexdigest().upper()==expected,name
+# These SHA-256 values belong to the published rc.1 benchmark, including after main advances.
+candidate_commit = "b83e1db51576f46fac7a5499f8a44f1a34ff114e"
+archive = subprocess.check_output(["git", "archive", "--format=zip", candidate_commit, "--", "src"], cwd=root)
+with zipfile.ZipFile(io.BytesIO(archive)) as source:
+    for name,expected in frozen["SourceSHA256"].items():
+        normalized=source.read(name).decode("utf-8-sig").replace("\r\n","\n")
+        assert hashlib.sha256(normalized.encode("utf-8")).hexdigest().upper()==expected,name
 native=read(stability/"native-format.json")
 assert native["AfterSHA256"]==next(iter(hashes)) and len(native["Cases"])==2 and all(c["Passed"] for c in native["Cases"])
 io=read(stability/"linux/io-result.json")

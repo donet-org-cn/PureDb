@@ -110,7 +110,7 @@ Full 在确认前调用 Flush(true)，设备需正确实现刷盘语义。Buffer
 
 压缩将活跃记录写入同目录临时文件并刷盘后替换，需要额外空间并暂时阻塞操作。恢复部分的 CRC/结构损坏拒绝打开，不静默丢弃后续数据；有效检查点之前的索引页和记录在读取时校验，可设置 VerifyOnOpen=true 或调用 VerifyIntegrity() 做完整日志验证。不足完整事务的尾部会截去。进程恢复已测，完整断电/设备故障矩阵未测，不能代替备份。
 
-## 一致快照备份（rc.1）
+## 一致快照备份
 
 原生 KV 和 SQL 均可在数据库打开时调用同步 `Backup`，得到一个可独立打开的 `.pdb` 文件。备份包含当前已提交的完整日志前缀。工作库使用 `.lock` 协调实例访问，使用 `.pidx` 保存主索引检查点，按需生成 `.sidx-*` 整数范围索引。首次打开单文件备份时会重放日志，首次范围查询可能需要重建索引。实测成本见[原生存储性能报告](NATIVE-STORAGE-PERFORMANCE.md)。
 
@@ -123,6 +123,8 @@ using var recovered = new SqlDatabase("app-backup.pdb",
 备份期间持有当前实例的读锁，可能阻塞本实例写入和维护；其他 Shared 实例继续追加时，备份仍只读取捕获的提交前缀。显式 SQL 事务中尚未提交的变更不会进入备份。取消或 I/O 失败不发布半份目标文件；已存在的目标不会被覆盖。备份不自动证明源文件无损，必要时先调用原生 `Database.VerifyIntegrity()`，并定期演练恢复。兼容后端使用 `ExportSqlite`，不接受原生 Backup。
 
 ## 键值 API 示例
+
+原生数据库从 1.0.0 起可在打开时通过 `DatabaseOptions.Encryption` 指定密钥或口令。SQL 通过 `SqlDatabaseOptions.Storage` 传入同一选项，ADO.NET 通过 `PureDbConnection.Encryption` 传入。已有库加密和密钥轮换使用 `BackupEncrypted` 写到新路径。示例见[数据库加密](ENCRYPTION.md)。
 
 ```csharp
 await using var kv = new Database("cache.pdb");

@@ -1,0 +1,35 @@
+name: Stable ARM64 comparison
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: a74edf81ebeb471500101bb849008db5afd4be19
+          path: artifacts/baseline
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: dotnet build artifacts/baseline/src/PureDb.SqliteCompatibility -c Release
+      - run: dotnet build PureDb.slnx -c Release
+      - run: python scripts/run-stable-platform.py artifacts/baseline/src/PureDb.SqliteCompatibility/bin/Release/net10.0 artifacts/arm64-release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-arm64-1.0.0
+          path: |
+            benchmarks/results/stable/1.0.0/linux.json
+            artifacts/arm64-release/*.log
+            artifacts/arm64-release/aot/manifest.json
+            artifacts/arm64-release/aot/*.run.log
+            artifacts/arm64-release/io/result.json
+            artifacts/arm64-release/native-format/result.json

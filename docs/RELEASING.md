@@ -7,18 +7,18 @@
 在 GitHub 仓库 Settings → Secrets and variables → Actions 中创建 `NUGET_API_KEY`。密钥需要允许在 NuGet.org 创建和推送 `PureDb*` 包；不要把密钥写入代码、配置文件或 Git 历史。可以使用 GitHub CLI 的交互输入：
 
 ```bash
-gh secret set NUGET_API_KEY --repo hnlyf168/PureDb
+gh secret set NUGET_API_KEY --repo donet-org-cn/PureDb
 ```
 
 ## 发版
 
-1. 修改 `Directory.Build.props` 中的版本，例如 `1.0.0-rc.1`，更新 CHANGELOG。
+1. 在 `Directory.Build.props` 设置版本，例如 `1.0.0`，更新 CHANGELOG。1.0.0 发布前核对 Windows x64 和 Linux ARM64 的 SQLite 对照、兼容性及加密结果，见[正式版实测](STABLE-PERFORMANCE.md)。
 2. 提交并推送 main，等待 CI 通过。
 3. 创建并推送与版本完全一致的标签：
 
 ```bash
-git tag v1.0.0-rc.1
-git push origin v1.0.0-rc.1
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 `Publish NuGet` 自动执行：标签校验 → Windows/Linux 回归、百万次随机变更与差分验证 → Linux 真实部分写入错误恢复 → 三架构 Native AOT → Release 构建 → 包依赖和内容验证 → NuGet 推送 → GitHub 发布。也可在 Actions 页面手动选择对应标签重跑。
@@ -35,4 +35,4 @@ git push origin v1.0.0-rc.1
 
 首次构建需要从 NuGet.org 恢复微软官方 AOT 编译器、ILLink 和目标运行时工具包，因此仓库 NuGet.Config 启用官方源；这不增加 PureDb 或兼容库的第三方运行依赖，包内容检查继续验证该约束。
 
-手动重跑发布时，workflow_dispatch 必须选择对应版本标签（如 v1.0.0-rc.1），不能选择 main；版本检查会拒绝非版本标签。API 密钥只存 GitHub Actions secret，不进入源码或日志。
+手动重跑发布时，workflow_dispatch 选择对应版本标签，例如 `v1.0.0`。API 密钥只存 GitHub Actions secret。需要在 GitHub 原生 ARM64 运行器重测 1.0.0 时，在 Actions 中运行 `Stable ARM64 comparison`，所得工件包含同机基线、当前版本和 SQLite 样本。

@@ -48,6 +48,8 @@ while (await reader.ReadAsync())
 | SQL Cache Bytes | 67108864 | SQL 表缓存估算预算，包含索引/派生列等额外结构的估算而非进程内存硬上限 |
 | Pooling | false | 仅支持 false；当前没有连接池 |
 
+原生连接的文件加密通过对象属性设置。打开前设置 `connection.Encryption = DatabaseEncryption.FromKey(key)` 或 `DatabaseEncryption.FromPassword(password)`。连接字符串中无需携带密钥。SQLite 文件兼容连接保持标准格式。示例见[数据库加密](ENCRYPTION.md)。
+
 未知选项直接报错。核心 SQL 类型为 INTEGER、REAL、TEXT、BLOB、JSON、JSONB；INTEGER 映射 Int64，REAL 映射 Double。DateTime/DateTimeOffset 参数写为 ISO 8601 文本，Guid 写为文本；Decimal 依核心规则转换为 Double，不能用于要求精确十进制的金额。整数主键范围仍为 `[0, 2^40)`，不是完整 SQLite 类型系统兼容层。
 
 ## 事务与批量写入
@@ -107,4 +109,4 @@ dotnet run -c Release --project tests/PureDb.AdoNetTests
 
 接口约定参考 [.NET DbConnection](https://learn.microsoft.com/en-us/dotnet/api/system.data.common.dbconnection?view=net-10.0)。Full/Buffered 与 SQLite WAL 同步行为的对比参考 [SQLite WAL 文档](https://www.sqlite.org/wal.html)；两者的 Buffered 持久化过程不同，不能将吞吐倍率当成相同断电保证。
 
-当前预览版：`1.0.0-preview.3`。GetFieldType 与 GetSchemaTable 通过真实 Native AOT 测试；用户提供的反射或动态代码仍需满足 AOT 约束。最新接口开销见 [全面性能报告](PERFORMANCE.md)。
+GetFieldType 与 GetSchemaTable 由实际 NativeAOT 程序验证。应用提供的反射与动态代码仍需满足 AOT 约束。1.0.0 的核心 SQL、ADO.NET 和 SQLite C API 耗时见[全面性能报告](STABLE-PERFORMANCE.md)。

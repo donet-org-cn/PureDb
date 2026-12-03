@@ -6,20 +6,20 @@
 
 PureDb 使用 C# 和 .NET 10 标准库实现嵌入式数据库，提供 KV、SQL、JOIN、JSON、事务、多线程写入、多进程访问和 ADO.NET。核心与可选 SQLite 文件兼容库均无原生库和第三方 NuGet 依赖。
 
-**当前候选版：`1.0.0-rc.1`，主库与可选兼容包版本一致。** 本版重点处理大库主键范围、检查点内存回收、半开区间增删改、压缩关闭与一致快照备份，并修复大整数、IS 和位运算兼容性。当前没有在所有性能、CPU、内存指标上超过 SQLite，也不以候选版标签替代生产验证。
+**本次发布目标为 `1.0.0`，核心包与 SQLite 文件兼容包同版。** 原生 KV、SQL 和 ADO.NET 支持数据库加密。热主键范围查询可以复用已经校验的数据页，SQLite 兼容包以有序行流构造完整镜像，压缩后的首次打开减少了文件句柄和索引读取。分项耗时、SQLite 领先的场景及验证平台见[正式版实测](docs/STABLE-PERFORMANCE.md)。
 
-[SQL 支持与不支持清单](docs/SQL-SUPPORT.md) · [安装与使用](docs/USAGE.md) · [ADO.NET](docs/ADO.NET.md) · [SQLite 文件兼容](docs/SQLITE-COMPATIBILITY.md) · [当前 41 项与 CPU / RSS](docs/RC-PERFORMANCE.md) · [十万 / 百万行及文件大小](docs/SCALE-PERFORMANCE.md) · [正式发布评估](docs/PRODUCTION-READINESS.md) · [当前原始结果](benchmarks/results/candidate/latest) · [自动发布](docs/RELEASING.md)
+[SQL 支持清单](docs/SQL-SUPPORT.md) · [安装与使用](docs/USAGE.md) · [数据库加密](docs/ENCRYPTION.md) · [ADO.NET](docs/ADO.NET.md) · [SQLite 文件兼容](docs/SQLITE-COMPATIBILITY.md) · [1.0.0 实测](docs/STABLE-PERFORMANCE.md) · [rc.1 十万 / 百万行](docs/SCALE-PERFORMANCE.md) · [自动发布](docs/RELEASING.md)
 
-主分支已包含 **复合索引、外键、CHECK、UPSERT、视图、行触发器、CTE、窗口、相关子查询、集合运算、JSON5 / JSON 表函数、SQL 事务和保存点**，以及 C# 用户函数和中文 XML 注释。边界见 [SQL 清单](docs/SQL-SUPPORT.md)。当前 41 项及十万 / 百万行对照均使用同一冻结 DLL 在 Windows x64、Linux ARM64 重测；已有排序和 AOT 部署体积专项明确保留 preview.3 版本标签。
+主分支包含 **复合索引、外键、CHECK、UPSERT、视图、行触发器、CTE、窗口、相关子查询、集合运算、JSON5 / JSON 表函数、SQL 事务和保存点**，以及 C# 用户函数和中文 XML 注释。边界见 [SQL 清单](docs/SQL-SUPPORT.md)。
 
 ## 安装
 
-安装已发布的 NuGet 版本：
+下面的命令指定两个包的 1.0.0 版本。NuGet 显示的实际版本见 [PureDb](https://www.nuget.org/packages/PureDb) 和 [PureDb.SqliteCompatibility](https://www.nuget.org/packages/PureDb.SqliteCompatibility)。
 
 ```bash
-dotnet add package PureDb --version 1.0.0-rc.1
+dotnet add package PureDb --version 1.0.0
 # 需要原地读取/修改受支持的 SQLite 文件时额外安装：
-dotnet add package PureDb.SqliteCompatibility --version 1.0.0-rc.1
+dotnet add package PureDb.SqliteCompatibility --version 1.0.0
 ```
 
 也可从 `main` 构建源码；构建及本地打包命令见文末。两个包的版本统一由 [Directory.Build.props](Directory.Build.props) 定义，变更见 [CHANGELOG](CHANGELOG.md)。
@@ -52,7 +52,7 @@ var eligible = db.Query("SELECT * FROM users WHERE RELIGIBLE(name)");
 
 ## 与 SQLite 功能对比
 
-基准：PureDb `1.0.0-rc.1` **候选版** / SQLite `3.54.1`。✅ 已实现，⚠️ 有限制或需额外组件，❌ 尚未实现。功能标记表示支持范围，不表示相同的实现、成熟度或性能。
+对照版本为 PureDb `1.0.0` 和 SQLite `3.54.1`。✅ 表示已实现，⚠️ 表示有使用限制或需要额外组件，❌ 表示尚未实现。
 
 | 功能 | PureDb | SQLite |
 | :--- | :--- | :--- |
@@ -80,6 +80,7 @@ var eligible = db.Query("SELECT * FROM users WHERE RELIGIBLE(name)");
 | 完整 SQLite SQL / 类型 / 锁协议 | ❌ 支持子集，完整边界见 SQL 清单 | ✅ 原生实现 |
 | 启动恢复、校验、压缩 | ✅ 检查点、CRC32、日志恢复、Compact | ✅ 日志恢复、integrity_check、VACUUM |
 | 打开期间一致备份 | ✅ 原生 Backup，只备份已提交前缀，拒绝覆盖目标 | ✅ 官方 backup API |
+| 文件静态加密 | ✅ 原生 KV、SQL、ADO.NET 支持 AES-256-GCM、密文备份与换密钥 | ⚠️ 标准 SQLite 明文，SEE、SQLCipher 等扩展各有格式 |
 | 原地读写 SQLite 文件 | ⚠️ 可选纯 .NET 兼容包；八种页大小 / 三种编码 / 受限模式 / 独占回滚日志子集 | ✅ 原生完整协议 |
 | SQLite WAL 文件协议兼容 | ❌ 兼容包拒绝 WAL | ✅ 支持 |
 | Native AOT | ✅ 核心与纯托管兼容库；Windows x64、Linux x64、Linux ARM64 流水线实际运行 | ⚠️ C 内核可编译为本机代码，.NET 宿主取决于绑定 |
@@ -87,13 +88,13 @@ var eligible = db.Query("SELECT * FROM users WHERE RELIGIBLE(name)");
 
 SQLite 能力依据官方 [SQL 文档](https://www.sqlite.org/lang.html)、[自定义函数](https://www.sqlite.org/appfunc.html)、[JSON 文档](https://www.sqlite.org/json1.html)、[WAL 文档](https://www.sqlite.org/wal.html)；其 .NET 提供程序见 [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/)。PureDb 的逐类语法、例子、原理和限制见 [SQL 支持清单](docs/SQL-SUPPORT.md)。
 
-## 本轮优化与兼容性验收
+## rc.1 优化与兼容性验收记录
 
 原生主键范围不再先扫描全表或创建重复索引；检查点流式写入并释放已持久增量，半开区间同时利用上下界。压缩、关闭、首次查询与热查询分开计时；全部改善及退步见 [十万 / 百万行报告](docs/SCALE-PERFORMANCE.md)。
 
 Windows x64 与 Linux ARM64 分别通过 SQL 固定公开语料 **175 条**、扩展差分 **298 条**及 SQLite 文件正向与恢复 **66 组**，并完成各 **100 万次随机变更**、并发读取、维护强杀和 AOT 验证。Linux 另通过真实部分写入错误恢复。分母与未覆盖能力见 [发布就绪评估](docs/PRODUCTION-READINESS.md)；这不是整体 SQLite 兼容性 95% 的声明。
 
-![当前全部 41 项对比](https://raw.githubusercontent.com/donet-org-cn/PureDb/main/docs/images/rc.1/all-performance.png)
+![rc.1 的 41 项对比](https://raw.githubusercontent.com/donet-org-cn/PureDb/main/docs/images/rc.1/all-performance.png)
 
 [博客园独立文章：实现原理、功能对照、真实性能图与限制](docs/CNBLOGS-preview.3.md)。
 
@@ -133,9 +134,9 @@ SQLite 体积包含其原生库；AOT 体积是本次应用发布闭包。详细
 
 <!-- SORT:END -->
 
-## 当前 rc.1 与 SQLite 全面对比
+## rc.1 与 SQLite 全面对比（历史测量）
 
-下方为当前候选版的真实对照；历史 preview.3 的性能、排序和 AOT 记录保留其原版本标记，不混用为 rc.1 测量。
+下方保留 rc.1 的对照。1.0.0 的数据见[正式版性能报告](docs/STABLE-PERFORMANCE.md)。
 
 <!-- PERFORMANCE:START -->
 
@@ -307,6 +308,6 @@ CI 在 Windows / Linux 上构建并运行回归和 SQLite 差分查询，检查�
 
 ## 自动发布与许可
 
-`main` 当前版本为 `1.0.0-rc.1`。合并或推送主分支会运行 CI；发布对应的 `v1.0.0-rc.1` 标签后，[发布流水线](.github/workflows/publish.yml) 才会校验版本、执行 Windows / Linux 测试、打包两个纯 .NET 包、发布至 NuGet 并创建 GitHub 候选版发布。仓库需要配置 Actions Secret `NUGET_API_KEY`；失败的任务会停止后续发布。NuGet 的两个包独立接收上传，跨包发布不具有原子性。详见 [发布说明](docs/RELEASING.md)。
+推送主分支触发 CI。推送 `v1.0.0` 标签后，发布流水线校验版本，运行 Windows 和 Linux 测试，打包两个纯 .NET 包并依次上传到 NuGet。仓库通过 Actions Secret `NUGET_API_KEY` 授权，GitHub Release 保留实际发布的包。详见[发布说明](docs/RELEASING.md)。
 
 项目采用 [MIT](LICENSE)。CRC 向量实现的来源和版权声明见 [第三方声明](THIRD-PARTY-NOTICES.md)。
