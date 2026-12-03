@@ -36,3 +36,5 @@ git push origin v1.0.0
 首次构建需要从 NuGet.org 恢复微软官方 AOT 编译器、ILLink 和目标运行时工具包，因此仓库 NuGet.Config 启用官方源；这不增加 PureDb 或兼容库的第三方运行依赖，包内容检查继续验证该约束。
 
 手动重跑发布时，workflow_dispatch 选择对应版本标签，例如 `v1.0.0`。API 密钥只存 GitHub Actions secret。需要在 GitHub 原生 ARM64 运行器重测 1.0.0 时，在 Actions 中运行 `Stable ARM64 comparison`，所得工件包含同机基线、当前版本和 SQLite 样本。
+
+也可将待测提交推到 `codex/verify-1.0.0` 启动同一验证。成功后，运行器把核验过的 `linux.json` 提交到该验证分支。将样本合并到发布提交，执行 `python scripts/stable-evidence.py render` 重建双平台报告，再执行 `python scripts/stable-evidence.py verify --release` 核验两端的样本和源码指纹。

@@ -84,6 +84,6 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" artifacts/packages/*.nupkg --clobber
           else
             options=()
-            if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); else options+=(--latest); fi
             gh release create "$GITHUB_REF_NAME" artifacts/packages/*.nupkg --verify-tag "${options[@]}" --title "PureDb $GITHUB_REF_NAME" --notes-file CHANGELOG.md
           fi

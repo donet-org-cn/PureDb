@@ -280,17 +280,22 @@ command = parser.add_subparsers(dest="action", required=True)
 collect_cmd = command.add_parser("collect")
 collect_cmd.add_argument("platform", choices=platforms)
 collect_cmd.add_argument("work", type=Path)
+collect_cmd.add_argument("--platform-only", action="store_true", help="Validate and record only this host's fresh run")
+command.add_parser("render", help="Regenerate the report from the validated platform records")
 verify_cmd = command.add_parser("verify")
 verify_cmd.add_argument("--release", action="store_true", help="Require evidence for both release architectures")
 args = parser.parse_args()
 if args.action == "collect":
     collect(args.work, args.platform)
+    if args.platform_only:
+        print("PASS measured source fingerprint, sample counts and build hashes:", args.platform)
+        raise SystemExit(0)
 evidence = {k: read(archive / (k + ".json")) for k in platforms if (archive / (k + ".json")).is_file()}
 assert evidence
 for name, item in evidence.items():
     verify(item, name, tagged=args.action == "verify" and not args.release)
 report = render(evidence)
-if args.action == "collect":
+if args.action in ("collect", "render"):
     document.write_text(report, encoding="utf-8")
 else:
     if args.release:

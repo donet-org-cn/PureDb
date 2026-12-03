@@ -12,6 +12,7 @@ p.add_argument("baseline", type=Path, help="The two product DLLs from optimizati
 p.add_argument("output", type=Path, help="New result directory")
 p.add_argument("--fixture", type=Path, help="Use an existing verified 100,000-row fixture")
 p.add_argument("--sdk", default="dotnet", help="Pinned SDK executable for native format and AOT builds")
+p.add_argument("--platform-only", action="store_true", help="Collect this host's samples for a later combined report")
 a = p.parse_args()
 if platform.system() == "Linux" and platform.machine().lower() in ("arm64", "aarch64"):
     host, rid, library = "linux", "linux-arm64", "libsqlite3.so"
@@ -58,5 +59,6 @@ run("encryption", "dotnet", "benchmarks/PureDb.Startup/bin/Release/net10.0/PureD
 run("sqlite-files", py, "scripts/run-file-pair.py", work / "file-pair", "--before", before)
 run("native-format", py, "scripts/check-native-format.py", before / "PureDb.dll", core, work / "native-format", "--dotnet", a.sdk)
 run("aot", py, "scripts/publish-deployment.py", work / "aot", "--rid", rid, "--sqlite", sqlite, "--dotnet", a.sdk, "--validate-only")
-run("collect", py, "scripts/stable-evidence.py", "collect", host, work)
+collect_options = ["--platform-only"] if a.platform_only else []
+run("collect", py, "scripts/stable-evidence.py", "collect", host, work, *collect_options)
 print("PASS", rid, "correctness, SQLite benchmarks, encrypted storage, native format and NativeAOT", flush=True)

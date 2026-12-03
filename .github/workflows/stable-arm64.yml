@@ -1,6 +1,8 @@
 name: Stable ARM64 comparison
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/verify-1.0.0]
 permissions:
   contents: read
 jobs:
@@ -9,6 +11,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: a74edf81ebeb471500101bb849008db5afd4be19
@@ -21,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: dotnet build artifacts/baseline/src/PureDb.SqliteCompatibility -c Release
       - run: dotnet build PureDb.slnx -c Release
-      - run: python scripts/run-stable-platform.py artifacts/baseline/src/PureDb.SqliteCompatibility/bin/Release/net10.0 artifacts/arm64-release
+      - run: python scripts/run-stable-platform.py artifacts/baseline/src/PureDb.SqliteCompatibility/bin/Release/net10.0 artifacts/arm64-release --platform-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -33,3 +37,26 @@ jobs:
             artifacts/arm64-release/aot/*.run.log
             artifacts/arm64-release/io/result.json
             artifacts/arm64-release/native-format/result.json
+  record:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/verify-1.0.0'
+    needs: compare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-arm64-1.0.0
+          path: artifacts/arm64-record
+      - name: Record measured samples on the validation branch
+        run: |
+          sample=benchmarks/results/stable/1.0.0/linux.json
+          cp "artifacts/arm64-record/$sample" "$sample"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$sample"
+          if ! git diff --cached --quiet; then
+            git commit -m 'Record native Linux ARM64 measurements for 1.0.0'
+            git push origin "HEAD:$GITHUB_REF"
+          fi
