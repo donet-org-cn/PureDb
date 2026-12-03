@@ -292,6 +292,11 @@ internal static class SqlAst
     /// <summary>按模式字节摘要复用不可变目录，并对缓存条目数和字节总量施加限制。</summary>
     /// <param name = "bytes">当前调用持有的完整页、记录或模式编码字节。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
+    internal static SqlCatalog LoadCached(byte[] bytes) => LoadCached(bytes.AsSpan());
+
+    /// <summary>从快照内存复用不可变目录，命中时无需复制模式字节。</summary>
+    /// <param name="bytes">受快照保护的模式字节。</param>
+    /// <returns>对应精确模式内容的不可变目录。</returns>
     internal static SqlCatalog LoadCached(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length > 65536)
@@ -350,6 +355,11 @@ internal static class SqlAst
     /// <summary>使用生成的 JSON 元数据读取模式目录，并规范化持久化索引表达式。</summary>
     /// <param name = "bytes">当前调用持有的完整页、记录或模式编码字节。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
+    public static SqlCatalog Load(byte[] bytes) => Load(bytes.AsSpan());
+
+    /// <summary>从受保护的快照内存解析一个独立的模式目录。</summary>
+    /// <param name="bytes">完整的模式编码。</param>
+    /// <returns>本次解析的模式目录。</returns>
     public static SqlCatalog Load(ReadOnlySpan<byte> bytes)
     {
         var catalog = System.Text.Json.JsonSerializer.Deserialize(bytes, SqlCatalogJsonContext.Default.SqlCatalog) ?? throw new InvalidDataException("Invalid catalog");
