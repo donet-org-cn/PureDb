@@ -34,4 +34,4 @@ Linux 使用独立进程，显式设置 `new SqliteCompatibilityOptions { LinuxE
 
 本轮分别报告 [175 条公开 SQL 用例与 64 组文件互操作测试](COMPATIBILITY-REPORT.md)，不是 SQLite 官方完整测试套件的通过率。SQLite 协议依据：[文件格式](https://www.sqlite.org/fileformat.html)、[原子提交](https://www.sqlite.org/atomiccommit.html)。
 
-默认 `new SqlDatabase("app.pdb")` 始终使用 PureDb 原版格式。[全面性能表](PERFORMANCE.md) 的成绩属于原版格式，不能外推到本兼容后端。原版 Shared 多进程模式也不同于本兼容后端的独占文件模式。
+默认 `new SqlDatabase("app.dbx")` 始终使用 PureDb 原版格式。[全面性能表](PERFORMANCE.md) 的成绩属于原版格式，不能外推到本兼容后端。原版 Shared 多进程模式也不同于本兼容后端的独占文件模式。

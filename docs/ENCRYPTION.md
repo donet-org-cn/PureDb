@@ -13,17 +13,17 @@ using PureDb.AdoNet;
 var encryption = DatabaseEncryption.FromKey(keyFromVault);
 var storage = new DatabaseOptions { Encryption = encryption };
 
-await using (var kv = new Database("cache.pdb", storage))
+await using (var kv = new Database("cache.dbx", storage))
 {
     await kv.PutAsync(1, 0, new byte[] { 1, 2, 3 });
     kv.VerifyIntegrity();
-    kv.Backup("cache-snapshot.pdb");
+    kv.Backup("cache-snapshot.dbx");
 }
 
-using (var db = new SqlDatabase("app.pdb", new() { Storage = storage }))
+using (var db = new SqlDatabase("app.dbx", new() { Storage = storage }))
     await db.ExecuteAsync("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT)");
 
-using var connection = new PureDbConnection("Data Source=app.pdb") { Encryption = encryption };
+using var connection = new PureDbConnection("Data Source=app.dbx") { Encryption = encryption };
 connection.Open();
 ```
 
@@ -37,11 +37,11 @@ connection.Open();
 
 ```csharp
 using (var source = new SqlDatabase("previous.pdb"))
-    source.BackupEncrypted("protected.pdb", encryption);
+    source.BackupEncrypted("protected.dbx", encryption);
 
 var next = DatabaseEncryption.FromKey(nextKeyFromVault);
-using (var source = new SqlDatabase("protected.pdb", new() { Storage = storage }))
-    source.BackupEncrypted("rotated.pdb", next);
+using (var source = new SqlDatabase("protected.dbx", new() { Storage = storage }))
+    source.BackupEncrypted("rotated.dbx", next);
 ```
 
 切换业务路径前，用新凭据重开并核对应用数据。原数据库和已有备份仍由各自原凭据打开，迁移前的明文副本仍按明文处理。丢失密钥或口令后无法恢复内容。

@@ -10,9 +10,10 @@ void Check(bool condition, string message) { if (!condition) throw new Exception
 string FileFor(string name) => Path.Combine(root, name);
 int groups = 0;
 void Pass(string name) { groups++; Console.WriteLine("PASS " + name); }
-string sqlPath = FileFor("main.pdb");
+string sqlPath = FileFor("main");
 using (var db = new SqlDatabase(sqlPath, new() { Storage = new() { Durability = Durability.Buffered } }))
 {
+    Check(File.Exists(sqlPath + ".dbx"), "Native database default extension");
     await db.ExecuteAsync("CREATE TABLE t(id INTEGER PRIMARY KEY,k INTEGER CHECK(k>=0),s TEXT UNIQUE,j JSON,b BLOB);CREATE INDEX ix ON t(k);INSERT INTO t VALUES(1,2,'one','{\"x\":2}',X'0102'),(2,3,'two','{\"x\":3}',NULL)");
     db.CreateFunction<long, bool>("eligible", n => n >= 2);
     Check(db.Query("SELECT id FROM t WHERE eligible(k) ORDER BY id").Rows.Count == 2, "C# function");

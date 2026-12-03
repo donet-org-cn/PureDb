@@ -9,6 +9,9 @@ artifacts/
 *.log
 *.nupkg
 *.snupkg
+*.dbx
+*.dbx.lock
+*.dbx.compact
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

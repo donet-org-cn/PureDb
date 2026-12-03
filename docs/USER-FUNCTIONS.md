@@ -1,13 +1,13 @@
 ﻿# 注入 C# 用户函数
 
-本页对应 `1.0.0-preview.3` NuGet 包和同版本源码。目前实现连接级标量函数，聚合函数和窗口函数的自定义注册接口尚未实现。
+本页示例适用于 `1.0.0`。目前实现连接级标量函数，聚合函数和窗口函数的自定义注册接口尚未实现。
 
 ## SQL API
 
 ```csharp
 using PureDb;
 
-await using var db = new SqlDatabase("awards.puredb");
+await using var db = new SqlDatabase("awards.dbx");
 await db.ExecuteAsync("""
     CREATE TABLE IF NOT EXISTS Awards(id INTEGER PRIMARY KEY, User TEXT);
     INSERT INTO Awards VALUES(1,'Alice'),(2,'Bob'),(3,NULL);
@@ -40,7 +40,7 @@ db.RemoveFunction("twice", 1);
 ```csharp
 using PureDb.AdoNet;
 
-using var connection = new PureDbConnection("Data Source=awards.puredb");
+using var connection = new PureDbConnection("Data Source=awards.dbx");
 connection.CreateFunction<string?, bool>("RELIGIBLE", user => user == "Alice");
 connection.Open();
 

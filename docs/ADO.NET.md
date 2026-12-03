@@ -15,7 +15,7 @@ DbProviderFactory factory = DbProviderFactories.GetFactory("PureDb");
 await using DbConnection connection = factory.CreateConnection()!;
 connection.ConnectionString = new DbConnectionStringBuilder
 {
-    ["Data Source"] = "data/app.pdb",
+    ["Data Source"] = "data/app.dbx",
     ["Access"] = "Shared",
     ["Durability"] = "Full"
 }.ConnectionString;

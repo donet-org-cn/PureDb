@@ -85,6 +85,60 @@ if (args.Length == 3 && args[0] == "--maintenance-worker")
 }
 
 await Test("native encrypted KV, SQL, ADO, shared writes, tamper detection, backup and recovery", () => EncryptionChecks.Run(folder));
+await Test("native .dbx defaults, literal legacy paths, shared aliases, backup and SQLite exchange", async () =>
+{
+    string stem = Path.Combine(folder, "nested.dir", "ledger");
+    string actual = stem + Database.DefaultFileExtension;
+    var shared = new DatabaseOptions { Access = DatabaseAccess.Shared, Durability = Durability.Buffered };
+    using (var writer = new Database(stem, shared))
+    using (var reader = new Database(actual, shared))
+    {
+        await writer.PutAsync(42, 7, new byte[] { 3 });
+        Check(reader.Get(42)?.Value[0] == 3 && File.Exists(actual) && !File.Exists(stem), "shared names did not resolve to ledger.dbx");
+        Check(File.Exists(actual + ".lock") && !File.Exists(stem + ".lock"), "lock bound to the wrong file");
+        writer.Backup(stem + "-copy");
+        await Reject<IOException>(() =>
+        {
+            writer.Backup(stem + "-copy");
+            return Task.CompletedTask;
+        });
+        writer.Backup(stem + ".pdb");
+    }
+    using (var old = new Database(stem + ".pdb"))
+        Check(old.Get(42)?.Value[0] == 3, "explicit legacy extension was changed");
+    string legacy = stem + "-legacy";
+    File.Move(stem + "-copy.dbx", legacy);
+    using (var other = new Database(legacy + ".dbx"))
+        await other.PutAsync(99, 0, new byte[] { 9 });
+    using (var old = new Database(legacy))
+    {
+        Check(old.Get(42)?.Value[0] == 3 && old.Get(99) is null, "existing extensionless file lost precedence");
+        var key = DatabaseEncryption.FromKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        string encrypted = stem + "-private";
+        old.BackupEncrypted(encrypted, key);
+        using var copy = new Database(encrypted + ".dbx", new() { Encryption = key });
+        Check(copy.Get(42)?.Value[0] == 3, "encrypted backup default suffix");
+    }
+    string sql = stem + "-sql", sqlite = stem + "-sqlite", imported = stem + "-imported";
+    using (var db = new SqlDatabase(sql))
+    {
+        await db.ExecuteAsync("CREATE TABLE t(id INTEGER PRIMARY KEY);INSERT INTO t VALUES(11)");
+        db.ExportSqlite(sqlite);
+    }
+    Check(File.Exists(sql + ".dbx") && File.Exists(sqlite) && !File.Exists(sqlite + ".dbx"), "native and SQLite destinations confused");
+    await SqlDatabase.ImportSqliteAsync(sqlite, imported);
+    await Reject<IOException>(() => SqlDatabase.ImportSqliteAsync(sqlite, imported));
+    using var connection = new PureDb.AdoNet.PureDbConnection("Data Source=" + imported);
+    connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "SELECT id FROM t";
+    Check(Equals(command.ExecuteScalar(), 11L) && File.Exists(imported + ".dbx"), "ADO.NET/import default suffix");
+    await Reject<IOException>(() =>
+    {
+        using var invalid = new Database(folder + Path.DirectorySeparatorChar);
+        return Task.CompletedTask;
+    });
+});
 await Test("paged primary index, boundary keys, writes, deletes and compaction", async () =>
 {
     string path = Path.Combine(folder, "primary.pdb");

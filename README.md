@@ -27,7 +27,7 @@ dotnet add package PureDb.SqliteCompatibility --version 1.0.0
 ```csharp
 using PureDb;
 
-await using var db = new SqlDatabase("app.pdb");
+await using var db = new SqlDatabase("app.dbx");
 await db.ExecuteAsync("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,profile JSON)");
 await db.ExecuteAsync("INSERT INTO users VALUES(@id,@name,@profile)",
     new Dictionary<string, object?>
@@ -38,6 +38,8 @@ var result = db.Query("SELECT name,json_extract(profile,'$.age') AS age FROM use
     new Dictionary<string, object?> { ["id"] = 1L });
 Console.WriteLine(result.Rows[0][0]);
 ```
+
+原生数据库默认使用 `.dbx`。在新目录中，`new SqlDatabase("app")` 和 `new SqlDatabase("app.dbx")` 打开同一个文件。已有的无扩展名文件优先按原名打开，旧库也可以继续显式使用 `app.pdb`。SQLite 兼容模式按调用方指定的文件名读写标准 SQLite 文件。
 
 KV 使用 `Database`，SQL 使用 `SqlDatabase`，各自使用独立文件。SQL 表需要 `INTEGER PRIMARY KEY`，主键范围 `[0, 2^40)`。
 
@@ -233,7 +235,7 @@ flowchart TD
 
 主索引由分页持久化检查点、内存增量与有界热点页组成。有效检查点存在时，打开只读元数据，再恢复检查点之后的日志尾部；检查点缺失或失效则扫描重建。数据库变大不要求每次都加载全部数据，但恢复尾部、重建和完整校验仍可能与数据量相关。整数 SQL 索引也以页为单位延迟读取。
 
-原生工作库保留独立索引和协调文件。备份或分发时，`db.Backup("copy.pdb")` 生成一个可独立恢复的文件。10 万行下的重开、范围查询、内嵌索引实验和备份成本见[原生存储性能报告](docs/NATIVE-STORAGE-PERFORMANCE.md)。
+原生工作库保留独立索引和协调文件。备份或分发时，`db.Backup("copy.dbx")` 生成一个可独立恢复的文件。10 万行下的重开、范围查询、内嵌索引实验和备份成本见[原生存储性能报告](docs/NATIVE-STORAGE-PERFORMANCE.md)。
 
 默认按访问验证索引页和数据值的 CRC。覆盖索引只访问索引时，不会同时扫描未请求的数据负载；`VerifyOnOpen` / `VerifyIntegrity` 用于完整校验。校验和用于发现损坏，不等同于纠错。
 

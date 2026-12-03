@@ -25,8 +25,8 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
     private long _cachedBytes, _catalogVersion = -1;
     private SqlCatalog? _catalog;
     internal static readonly IReadOnlyDictionary<string, object?> EmptyParameters = new Dictionary<string, object?>();
-    /// <summary>创建 SQL 数据库实例；外部传入的存储必须专用于 SQL，释放本实例不会释放该外部存储。</summary>
-    /// <param name = "path">当前数据库或索引文件路径。</param>
+    /// <summary>在指定的原生文件上创建 SQL 数据库实例。</summary>
+    /// <param name = "path">原生数据库路径。新文件名省略扩展名时使用 .dbx。</param>
     /// <param name = "options">可选配置；为 null 时使用默认值。</param>
     public SqlDatabase(string path, SqlDatabaseOptions? options = null)
     {

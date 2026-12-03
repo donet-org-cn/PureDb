@@ -1,13 +1,15 @@
 # PureDb 使用与支持范围
 
-当前包与主分支版本：`1.0.0-preview.3`。用户函数等 API 见 [README](../README.md) 和 [用户函数](USER-FUNCTIONS.md)。
+本指南适用于 `1.0.0`。用户函数等 API 见 [README](../README.md) 和 [用户函数](USER-FUNCTIONS.md)。
+
+原生 KV、SQL 和 ADO.NET 在新建库时默认使用 `.dbx`。例如 `Data Source=data/app` 会创建 `data/app.dbx`。已有无扩展名文件时优先打开该文件，即使同目录还有 `app.dbx`。显式提供的扩展名始终保留，原有 `.pdb` 文件可直接打开。原生备份和从 SQLite 导入到新原生库也遵循此规则。SQLite 兼容库和 SQLite 导出的目标使用指定的文件名。
 
 ## SQL、JSON 和 JOIN 示例
 
 ```csharp
 using PureDb;
 
-await using var db = new SqlDatabase("app.pdb", new SqlDatabaseOptions
+await using var db = new SqlDatabase("app.dbx", new SqlDatabaseOptions
 {
     Storage = new DatabaseOptions
     {
@@ -112,11 +114,11 @@ Full 在确认前调用 Flush(true)，设备需正确实现刷盘语义。Buffer
 
 ## 一致快照备份
 
-原生 KV 和 SQL 均可在数据库打开时调用同步 `Backup`，得到一个可独立打开的 `.pdb` 文件。备份包含当前已提交的完整日志前缀。工作库使用 `.lock` 协调实例访问，使用 `.pidx` 保存主索引检查点，按需生成 `.sidx-*` 整数范围索引。首次打开单文件备份时会重放日志，首次范围查询可能需要重建索引。实测成本见[原生存储性能报告](NATIVE-STORAGE-PERFORMANCE.md)。
+原生 KV 和 SQL 均可在数据库打开时调用同步 `Backup`，得到一个可独立打开的 `.dbx` 文件。备份包含当前已提交的完整日志前缀。工作库使用 `.lock` 协调实例访问，使用 `.pidx` 保存主索引检查点，按需生成 `.sidx-*` 整数范围索引。首次打开单文件备份时会重放日志，首次范围查询可能需要重建索引。实测成本见[原生存储性能报告](NATIVE-STORAGE-PERFORMANCE.md)。
 
 ```csharp
-db.Backup("app-backup.pdb"); // 目标必须尚不存在，父目录必须已经存在。
-using var recovered = new SqlDatabase("app-backup.pdb",
+db.Backup("app-backup.dbx"); // 目标必须尚不存在，父目录必须已经存在。
+using var recovered = new SqlDatabase("app-backup.dbx",
     new() { Storage = new() { VerifyOnOpen = true } });
 ```
 
@@ -127,7 +129,7 @@ using var recovered = new SqlDatabase("app-backup.pdb",
 原生数据库从 1.0.0 起可在打开时通过 `DatabaseOptions.Encryption` 指定密钥或口令。SQL 通过 `SqlDatabaseOptions.Storage` 传入同一选项，ADO.NET 通过 `PureDbConnection.Encryption` 传入。已有库加密和密钥轮换使用 `BackupEncrypted` 写到新路径。示例见[数据库加密](ENCRYPTION.md)。
 
 ```csharp
-await using var kv = new Database("cache.pdb");
+await using var kv = new Database("cache.dbx");
 await kv.PutAsync(1, 100, new byte[] { 1, 2, 3 });
 var row = kv.Get(1);
 var range = kv.Query(50, 150, limit: 20);
@@ -151,7 +153,7 @@ SQLite DLL 位于 `artifacts/sqlite/3.54.1/sqlite3.dll`，可通过 `SQLITE_LIBR
 
 ```csharp
 using PureDb.AdoNet;
-await using var connection = new PureDbConnection("Data Source=app.pdb;Access=Shared;Durability=Full");
+await using var connection = new PureDbConnection("Data Source=app.dbx;Access=Shared;Durability=Full");
 await connection.OpenAsync();
 using var command = connection.CreateCommand();
 command.CommandText = "SELECT COUNT(*) FROM users";

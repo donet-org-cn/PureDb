@@ -10,6 +10,9 @@ namespace PureDb;
 /// <summary>纯托管的追加日志文件数据库，提供原子批量写入、索引查询和可选的多进程协调。</summary>
 public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorage
 {
+    /// <summary>新建原生数据库、原生备份与导入目标的默认文件扩展名。</summary>
+    public const string DefaultFileExtension = ".dbx";
+
     private const int HeaderSize = 16, FrameHeader = 16, OpHeader = 24, MaxFrame = 256 * 1024 * 1024;
     /// <summary>原生数据文件的固定格式标识。</summary>
     private static ReadOnlySpan<byte> Magic => "PUREDB01"u8;
@@ -88,7 +91,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
     }
 
     /// <summary>打开或创建原生格式数据库，并恢复已提交事务；访问方式由选项指定。</summary>
-    /// <param name = "path">当前数据库或索引文件路径。</param>
+    /// <param name = "path">原生数据库路径。新文件名省略扩展名时使用 .dbx，已有无扩展名文件仍按原路径打开。</param>
     /// <param name = "options">可选配置；为 null 时使用默认值。</param>
     /// <exception cref = "System.IO.InvalidDataException">文件头、已提交日志或恢复数据不合法。</exception>
     public Database(string path, DatabaseOptions? options = null)
@@ -98,7 +101,7 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
         _snapshot = new(this);
         if (_options.QueueCapacity < 1 || _options.MaxGroupRequests < 1 || _options.MaxTransactionBytes < 4 || _options.MaxTransactionBytes > MaxFrame || !Enum.IsDefined(_options.Durability) || !Enum.IsDefined(_options.Access) || _options.CacheBytes < 0 || _options.CheckpointIntervalBytes < 0)
             throw new ArgumentOutOfRangeException(nameof(options));
-        _path = Path.GetFullPath(path);
+        _path = ResolveFilePath(path);
         _primary.MaxHotEntries = (int)Math.Min(int.MaxValue, _options.CacheBytes / 128);
         if (_options.Access == DatabaseAccess.Shared)
         {
@@ -144,6 +147,23 @@ public sealed partial class Database : IDisposable, IAsyncDisposable, ISqlStorag
 
         _queue = Channel.CreateBounded<Request>(new BoundedChannelOptions(_options.QueueCapacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
         _writer = new(() => Task.Run(WriterLoop));
+    }
+
+    /// <summary>在打开文件或生成任何旁路路径前解析原生库文件名。</summary>
+    /// <param name="path">调用方提供的数据库或备份路径。</param>
+    /// <returns>保留显式扩展名和已有无扩展名文件的新旧版本通用绝对路径。</returns>
+    internal static string ResolveFilePath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        if (Path.EndsInDirectorySeparator(fullPath))
+            throw new IOException("A native database path must name a file.");
+        if (Path.HasExtension(fullPath))
+            return fullPath;
+        if (!Path.Exists(fullPath))
+            return Path.ChangeExtension(fullPath, DefaultFileExtension);
+        if (Directory.Exists(fullPath))
+            throw new IOException("A native database path must name a file.");
+        return fullPath;
     }
 
     /// <summary>打开稳定的协调文件，已有工作库无需重新创建父目录。</summary>

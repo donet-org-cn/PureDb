@@ -161,7 +161,7 @@ public sealed partial class SqlDatabase
     /// <exception cref = "System.NotSupportedException">源模式或格式超出当前导入范围。</exception>
     public static async Task ImportSqliteAsync(string source, string destination, SqlDatabaseOptions? options = null, CancellationToken cancellationToken = default)
     {
-        string path = Path.GetFullPath(destination);
+        string path = Database.ResolveFilePath(destination);
         if (File.Exists(path))
             throw new IOException("The import destination already exists.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

@@ -15,6 +15,7 @@ archive = root / "benchmarks/results/stable/1.0.0"
 document = root / "docs/STABLE-PERFORMANCE.md"
 platforms = {"windows": ("Windows x64", "X64"), "linux": ("Linux ARM64", "Arm64")}
 stages = ("before", "after", "sqlite")
+path_check = "PASS native .dbx defaults, literal legacy paths, shared aliases, backup and SQLite exchange"
 baseline = "a74edf81ebeb471500101bb849008db5afd4be19"
 names = {"kv_get":"KV 主键命中", "kv_miss":"KV 主键未命中", "kv_range_20":"KV 二级范围 20 行", "kv_range_1000":"KV 二级范围 1,000 行",
          "sql_point":"SQL 主键取完整行", "sql_projection":"SQL 主键投影", "sql_range20":"SQL 二级范围 20 行", "sql_range1000":"SQL 二级范围 1,000 行",
@@ -76,7 +77,7 @@ def collect(work, platform):
         assert match, pattern
         return Path(match.group(1).strip())
     parity = output_path(r"^PASS \d+ SQLite interoperability cases: (.+)$")
-    required = ["PASS native encrypted KV, SQL, ADO, shared writes, tamper detection, backup and recovery",
+    required = [path_check, "PASS native encrypted KV, SQL, ADO, shared writes, tamper detection, backup and recovery",
                 "PASS verified primary ranges isolate rows, projected BLOBs and compacted generations",
                 "PASS standard SQLite remains readable when native encryption is requested on a compatibility connection",
                 "PASS 134 differential SQL/JSON/JOIN queries against SQLite 3.54.1", "PASS 160 SQLite 3.54.1 differential sort queries"]
@@ -152,6 +153,7 @@ def verify(data, platform, tagged=False):
             assert r["CoreSHA256"] == files["Environment"]["Cores"][stage] and r["CompatibilitySHA256"] == files["Environment"]["Compatibility"][stage]
             assert r["SQLite"] == "3.54.1" and r["Repeat"] in (1, 2, 3) and r["Milliseconds"] > 0
     checks = data["Validation"]
+    assert path_check in checks["PassedChecks"]
     assert checks["Soak"]["Operations"] >= 100000 and checks["Soak"]["CoreSHA256"] == crypto["CoreSHA256"]
     assert checks["Format"]["AfterSHA256"] == crypto["CoreSHA256"] and len(checks["Format"]["Cases"]) == 2 and all(c["Passed"] for c in checks["Format"]["Cases"])
     assert checks["SQLiteCases"]["Total"] == checks["SQLiteCases"]["Passed"] == 175 and checks["FileCases"]["Total"] == checks["FileCases"]["Passed"] == 66

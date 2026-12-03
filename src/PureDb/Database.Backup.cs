@@ -28,7 +28,7 @@ public sealed partial class Database
     private void BackupCore(string destination, DatabaseEncryption? encryption, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        string target = Path.GetFullPath(destination);
+        string target = ResolveFilePath(destination);
         if (File.Exists(target))
             throw new IOException("Backup destination already exists.");
         using var lease = new ReadLease(this);
