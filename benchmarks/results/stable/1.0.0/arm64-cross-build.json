@@ -1,5 +1,5 @@
 {
-  "ProductCommit": "de3cb32ea55aa3b417c32654f32e84aecbcf4b39",
+  "ProductCommit": "a110ac27d6878438e6b07e041b21c67e03d08d49",
   "BuildOS": "Windows",
   "BuildArchitecture": "AMD64",
   "RuntimeTarget": ".NETCoreApp,Version=v10.0/linux-arm64",
@@ -13,5 +13,6 @@
   "ByteOrder": "little-endian",
   "ElfMachine": 183,
   "NativeExecution": false,
-  "ApplicationSHA256": "15879071EF0C31480AB594FDC506934E4B29EA2B3B71C2B359B99FA58054D74D"
+  "ApplicationSHA256": "F4191B4F2430D2C4108C92576478318E2E9B30E51BD9D84CDC136F7205B1B993",
+  "AppHostSHA256": "15879071EF0C31480AB594FDC506934E4B29EA2B3B71C2B359B99FA58054D74D"
 }
