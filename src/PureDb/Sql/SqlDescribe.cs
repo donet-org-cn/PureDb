@@ -25,14 +25,7 @@ internal sealed partial class SqlSession
                 return OuterColumn(name)?.Value?.GetType() ?? typeof(object);
             foreach (var source in binding.Sources)
                 if (ordinal >= source.Offset && ordinal < source.Offset + source.Table.Columns.Count)
-                    return source.Table.Columns[ordinal - source.Offset].Type switch
-                    {
-                        "INTEGER" => typeof(long),
-                        "REAL" => typeof(double),
-                        "TEXT" or "JSON" => typeof(string),
-                        "BLOB" or "JSONB" => typeof(byte[]),
-                        _ => typeof(object)
-                    };
+                    return ColumnResultType(source.Table.Columns[ordinal - source.Offset]);
             return typeof(object);
         }
 
@@ -69,4 +62,16 @@ internal sealed partial class SqlSession
 
         return types;
     }
+
+    /// <summary>将原生存储类型映射到读取器公开的 CLR 类型。</summary>
+    /// <param name="column">投影中的列定义。</param>
+    /// <returns>对应的 CLR 数据类型。</returns>
+    internal static Type ColumnResultType(SqlColumn column) => column.Type switch
+    {
+        "INTEGER" => typeof(long),
+        "REAL" => typeof(double),
+        "TEXT" or "JSON" => typeof(string),
+        "BLOB" or "JSONB" => typeof(byte[]),
+        _ => typeof(object)
+    };
 }

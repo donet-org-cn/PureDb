@@ -1,5 +1,5 @@
 """Restore and exercise both actual packages from the local package output."""
-import os,pathlib,subprocess,uuid,xml.etree.ElementTree as ET
+import pathlib,re,subprocess,sys,uuid,xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parents[1];version=ET.parse(root/'Directory.Build.props').findtext('.//Version')
 p=root/'artifacts'/('package-smoke-'+uuid.uuid4().hex);p.mkdir(parents=True)
 (p/'Smoke.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>'+''.join('<PackageReference Include="'+n+'" Version="'+version+'" />' for n in ['PureDb','PureDb.SqliteCompatibility'])+'</ItemGroup></Project>')
@@ -38,3 +38,37 @@ Console.WriteLine("PASS actual packages: .dbx defaults, JSON/CRUD/ADO transactio
 ''',encoding='utf-8')
 subprocess.run(['dotnet','restore',str(p/'Smoke.csproj'),'--source',str(root/'artifacts/packages'),'--packages',str(p/'packages')],check=True)
 subprocess.run(['dotnet','run','-c','Release','--no-restore','--project',str(p/'Smoke.csproj')],check=True)
+
+if '--include-orm' in sys.argv[1:]:
+    adapters = ['PureDb.EntityFrameworkCore', 'PureDb.FreeSql', 'PureDb.SqlSugar']
+    examples = re.findall(r'```csharp\n(.*?)\n```', (root/'docs/ORM.md').read_text(encoding='utf-8'), re.S)
+    config = p/'OrmNuGet.Config'
+    settings = ET.Element('configuration')
+    sources = ET.SubElement(settings, 'packageSources')
+    ET.SubElement(sources, 'clear')
+    ET.SubElement(sources, 'add', key='local', value=str(root/'artifacts/packages'))
+    ET.SubElement(sources, 'add', key='nuget.org', value='https://api.nuget.org/v3/index.json')
+    mappings = ET.SubElement(settings, 'packageSourceMapping')
+    local = ET.SubElement(mappings, 'packageSource', key='local')
+    ET.SubElement(local, 'package', pattern='PureDb')
+    ET.SubElement(local, 'package', pattern='PureDb.*')
+    ET.SubElement(ET.SubElement(mappings, 'packageSource', key='nuget.org'), 'package', pattern='*')
+    ET.ElementTree(settings).write(config, encoding='utf-8', xml_declaration=True)
+    for name, source in zip(adapters, examples[:3], strict=True):
+        app = p/name
+        app.mkdir()
+        project = app/'Example.csproj'
+        project.write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="{name}" Version="{version}" /></ItemGroup>
+</Project>''', encoding='utf-8')
+        (app/'Program.cs').write_text(source, encoding='utf-8')
+        subprocess.run(['dotnet','restore',str(project),'--configfile',str(config),'--packages',str(p/'packages')],check=True)
+        assets = (app/'obj/project.assets.json').read_text(encoding='utf-8').lower()
+        assert 'sqlitepclraw.bundle_' not in assets and 'sqlitepclraw.lib_' not in assets, name
+        subprocess.run(['dotnet','run','-c','Release','--no-restore','--project',str(project)],cwd=app,check=True)
+        assert len(list(app.glob('*.dbx'))) == 1, name
+    print(f'PASS all three ORM packages installed independently from {version} nupkg files')

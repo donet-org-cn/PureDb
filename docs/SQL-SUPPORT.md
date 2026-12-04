@@ -1,6 +1,6 @@
 ﻿# SQL 语句支持清单
 
-适用版本：`1.0.0-rc.1` 候选版源码（2026-10-27）。本文以解析器、执行器和自动测试为依据；✅ 表示已实现，⚠️ 表示有限制，❌ 表示尚未实现。PureDb 是具有明确支持范围的 SQL 方言，不能视为完整 SQLite 替代品。两类兼容性分别验收，历史固定语料见 [兼容性测试报告](COMPATIBILITY-REPORT.md)，当前验证与限制见 [发布就绪评估](PRODUCTION-READINESS.md)。
+本文以 `1.0.0` 的语法为基线，并标注 `1.1.0` 的新增语法。✅ 表示已实现，⚠️ 表示有限制，❌ 表示尚未实现。历史固定语料见 [兼容性测试报告](COMPATIBILITY-REPORT.md)。
 
 ## 一眼查看
 
@@ -28,7 +28,8 @@
 | BEGIN / COMMIT / END / ROLLBACK | ⚠️ | 乐观 Serializable；Shared 模式只接受 BEGIN DEFERRED |
 | SAVEPOINT / ROLLBACK TO / RELEASE | ✅ | 支持嵌套、同名保存点、DDL 回滚及 ADO.NET 保存点 |
 | C# 用户函数 | ⚠️ | 连接级标量函数；不支持自定义聚合、窗口及表值回调 |
-| ALTER TABLE / RETURNING / INSERT OR ... | ❌ | 尚未实现，不能依赖这些语法 |
+| INSERT / UPDATE / DELETE RETURNING | ⚠️ | `1.1.0` 原生 ADO.NET 支持普通表返回列、字面量或参数 |
+| ALTER TABLE / INSERT OR ... | ❌ | 尚未实现 |
 | PRAGMA / ATTACH / VACUUM / FTS / RTree | ❌ | SQL 入口尚未实现；维护操作使用对应 C# API |
 
 **文件格式范围：**上表主要针对 `new SqlDatabase(...)` 使用的 PureDb 原版文件。可选的 `PureDb.SqliteCompatibility` 使用相同查询执行器；preview.3 已接入复合索引、外键、常量默认值、CHECK、视图和行触发器的 SQLite 文件读写及导入导出。支持 512–65536 字节的八种页大小，以及 UTF-8 / UTF-16LE / UTF-16BE。仍不支持 SQLite WAL 和任意模式；详见 [SQLite 文件兼容](SQLITE-COMPATIBILITY.md)。
@@ -106,7 +107,9 @@ NULL 使用 SQL 三值逻辑。标量整数加、减、乘、取反和除法溢�
 
 LIMIT 支持 `LIMIT count OFFSET skip` 和 `LIMIT skip,count`；负 count 表示不限制，负 skip 按 0 处理。ORDER BY 支持表达式、输出别名、从 1 开始的结果序号、多列 ASC / DESC。未提供 COLLATE、NULLS FIRST / LAST。相同排序键未指定唯一补充键时，不保证与 SQLite 返回相同的并列行顺序。
 
-DML 还不支持 `INSERT OR ...`、作为语句的 `REPLACE`、多分支 UPSERT、`RETURNING`、`UPDATE FROM`、UPDATE / DELETE 的 ORDER BY / LIMIT。
+从 `1.1.0` 起，原生 ADO.NET 可通过 `INSERT ... RETURNING id`、`UPDATE ... RETURNING column` 或 `DELETE ... RETURNING *` 获取普通表直接写入或删除的行。返回表达式限列、字面量和参数，可使用 `AS`。写入批次也支持单列的 `SELECT last_insert_rowid()` 和 `SELECT changes()` 查询同批次的写入结果。
+
+DML 还不支持 `INSERT OR ...`、作为语句的 `REPLACE`、多分支 UPSERT、`UPDATE FROM`、UPDATE / DELETE 的 ORDER BY / LIMIT。
 
 ## CTE、子查询和集合运算
 
@@ -147,7 +150,7 @@ INSERT INTO stock VALUES(2,'A',5) ON CONFLICT DO NOTHING;
 
 支持 VALUES 多行、INSERT SELECT / WITH 输入上的单个 ON CONFLICT 分支。DO UPDATE 必须给出显式列目标，匹配整数主键、列 UNIQUE 或完整复合唯一索引；不能使用普通非唯一索引、表达式或部分索引目标。DO NOTHING 可省略目标，捕获任一唯一冲突；NULL 唯一键不产生冲突。`excluded.column` 为待插入值，无前缀列为旧行值；WHERE 不成立时不更新。未冲突插入或实际更新影响数为 1，跳过为 0。
 
-复用会话内的唯一键映射；冲突更新进入标准 UPDATE 流程，执行 CHECK、外键和更新触发器，保留 BEFORE INSERT 行为。NOT NULL、CHECK、外键或触发器异常不能被 DO NOTHING 吞掉；更新产生其他唯一冲突也报错并撤销语句。兼容包可在其已有受支持表上执行 UPSERT。尚不支持多分支、无目标 DO UPDATE、INSERT OR / REPLACE、RETURNING 和视图 UPSERT。
+复用会话内的唯一键映射；冲突更新进入标准 UPDATE 流程，执行 CHECK、外键和更新触发器，保留 BEFORE INSERT 行为。NOT NULL、CHECK、外键或触发器异常不能被 DO NOTHING 吞掉；更新产生其他唯一冲突也报错并撤销语句。兼容包可在其已有受支持表上执行 UPSERT。多分支、无目标 DO UPDATE、INSERT OR / REPLACE 和视图 UPSERT 超出当前支持范围。
 
 ## 窗口函数
 
@@ -255,7 +258,7 @@ var result = db.Query("SELECT * FROM Awards WHERE RELIGIBLE(User)");
 | 分类 | 不支持的语句或能力 |
 | --- | --- |
 | 表结构 | ALTER TABLE、生成列、TEMP、WITHOUT ROWID、AUTOINCREMENT、复合主键、CREATE TABLE AS SELECT |
-| 写入扩展 | 多分支 UPSERT、无目标 DO UPDATE、INSERT OR ...、REPLACE、RETURNING、UPDATE FROM、UPDATE / DELETE ORDER BY LIMIT |
+| 写入扩展 | 多分支 UPSERT、无目标 DO UPDATE、INSERT OR ...、REPLACE、UPDATE FROM、UPDATE / DELETE ORDER BY LIMIT |
 | 表达式及查询 | COLLATE、自定义排序规则、USING / NATURAL JOIN、普通 LATERAL、独立 VALUES、聚合 DISTINCT / FILTER |
 | 内置函数 | SQLite 完整的数学、字符串、日期、JSON 聚合及格式诊断函数集合 |
 | 模式及维护 SQL | PRAGMA、ATTACH / DETACH、VACUUM、REINDEX、ANALYZE、EXPLAIN SQL、sqlite_schema 系统表查询 |

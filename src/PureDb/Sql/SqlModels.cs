@@ -252,6 +252,10 @@ internal sealed record Update(string Table, List<(string Column, Expr Value)> As
 /// <param name = "Table">目标表名。</param>
 /// <param name = "Where">可选 SQL 表达式；null 表示未提供该子句。</param>
 internal sealed record Delete(string Table, Expr? Where) : SqlStatement;
+/// <summary>附带结果投影的顶层增删改语句。</summary>
+/// <param name = "Statement">生成结果的增删改节点。</param>
+/// <param name = "Projections">返回的列、字面量或参数。</param>
+internal sealed record SqlReturning(SqlStatement Statement, List<Projection> Projections) : SqlStatement;
 /// <summary>查询的表名及其在当前语句中的别名。</summary>
 /// <param name = "Table">目标表名。</param>
 /// <param name = "Alias">当前语句内的数据源或结果列别名。</param>

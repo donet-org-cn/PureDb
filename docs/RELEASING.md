@@ -1,6 +1,6 @@
 # NuGet 自动发布与正式版门禁
 
-版本从 `1.0.0-preview.1` 开始，核心包和兼容包使用相同版本。`Directory.Build.props` 是版本号的唯一来源。
+核心、SQLite 文件兼容和三个 ORM 支持包使用相同的版本号，由 `Directory.Build.props` 管理。
 
 ## 首次配置
 
@@ -21,17 +21,17 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-`Publish NuGet` 自动执行：标签校验 → Windows/Linux 回归、百万次随机变更与差分验证 → Linux 真实部分写入错误恢复 → 三架构 Native AOT → Release 构建 → 包依赖和内容验证 → NuGet 推送 → GitHub 发布。也可在 Actions 页面手动选择对应标签重跑。
+`Publish NuGet` 校验标签，在 Windows x64、Linux x64 和 Linux ARM64 上执行回归、百万次随机变更与 SQLite 差分，并验证 Linux 部分写入恢复和三架构 Native AOT。通过后检查打包内容、运行安装后的示例，随后推送 NuGet 包并创建 GitHub Release。也可在 Actions 页面手动选择对应标签重跑。
 
 版本检查接受 `x.y.z-preview.n`、`x.y.z-rc.n` 和 `x.y.z`。包含预发布后缀的标签创建 GitHub prerelease；无后缀的正式标签创建普通 release。流水线支持正式版不等于已经通过生产验收；正式标签前应按 [发布就绪评估](PRODUCTION-READINESS.md) 核对适用范围和未验证风险。
 
-测试失败会阻止发布。NuGet 已发布的版本不可覆盖；流水线使用 skip-duplicate 支持失败后重试。两个包依次上传，部分上传成功时需要排查后重跑；它们不是一个原子操作。NuGet 完成上传后还需平台验证及索引，搜索结果可能稍后出现。
+测试失败会阻止发布。NuGet 已发布的版本不可覆盖。五个包按依赖顺序上传，流水线通过 `--skip-duplicate` 跳过已经存在的版本。若部分包上传失败，可排查后重跑。NuGet 完成上传后还需平台验证及索引，搜索结果可能稍后出现。
 
 仓库的基准记录标明实测构建哈希、运行时和硬件。GitHub 流水线从同一提交重新构建发布包，文件哈希可能因构建环境和元数据不同而变化；不把本地实测 DLL 哈希冒充托管流水线包的哈希。
 
 ## Native AOT 发布门禁
 
-`aot.yml` 在 Windows x64、Linux x64、Linux ARM64 实际编译运行 7 组功能和至少 298 条扩展差分，拒绝 IL 裁剪 / AOT 编译警告，并检查动态代码不可用。差分数量从实际运行日志提取，不沿用旧版硬编码数量。发布任务等待常规测试和全部 AOT 作业；对打出的两个实际 NuGet 包执行 `package-aot-smoke.py --rid linux-x64` 后才上传，推送命令显式传入仓库 secret `NUGET_API_KEY`。
+`aot.yml` 在 Windows x64、Linux x64、Linux ARM64 实际编译运行 7 组功能和至少 298 条扩展差分，拒绝 IL 裁剪 / AOT 编译警告，并检查动态代码不可用。发布任务等待常规测试和全部 AOT 作业。在核心及兼容包上运行 `package-aot-smoke.py --rid linux-x64`，并分别从三个 ORM 包安装运行示例。发布密钥通过 `NUGET_API_KEY` 环境变量传入 NuGet 客户端。
 
 首次构建需要从 NuGet.org 恢复微软官方 AOT 编译器、ILLink 和目标运行时工具包，因此仓库 NuGet.Config 启用官方源；这不增加 PureDb 或兼容库的第三方运行依赖，包内容检查继续验证该约束。
 

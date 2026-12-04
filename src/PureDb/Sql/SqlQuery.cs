@@ -1,7 +1,11 @@
+using System.Runtime.CompilerServices;
+
 namespace PureDb;
 /// <remarks>本部分选择查询计划，并提供通用连接、分组、投影、排序和分页执行器。</remarks>
 internal sealed partial class SqlSession
 {
+    private static readonly ConditionalWeakTable<Select, Select> ClockOrderPlans = new();
+
     /// <summary>将 AND 表达式展开为可独立分析的合取条件。</summary>
     /// <param name = "e">可选 SQL 表达式；null 表示未提供该子句。</param>
     /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
@@ -371,6 +375,10 @@ internal sealed partial class SqlSession
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
     private SqlResult QueryCore(Select select, IReadOnlyDictionary<string, object?> parameters)
     {
+        // SqlSugar 的未排序分页会使用语句内恒定的 UTC 时钟作为占位排序。
+        if (select.Limit is not null && select.Order is [{ Expr: { Op: "DATETIME", Window: null, Args: [{ Op: "literal", Value: string time }] } }] &&
+            time.Equals("now", StringComparison.OrdinalIgnoreCase) && !owner.TryFunction("DATETIME", 1, out _))
+            select = ClockOrderPlans.GetValue(select, static query => query with { Order = [] });
         if (select.HasWindows && (select.GroupBy.Count > 0 || select.Having is not null || select.Columns.Any(p => SqlBinding.Aggregate(p.Expr))))
             return QueryGroupedWindows(select, parameters);
         var first = SourceTable(select.From, parameters);

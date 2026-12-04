@@ -15,66 +15,63 @@ public sealed partial class SqlDatabase
         return _storage.Read(s => new TransactionSession(this, s));
     }
 
-    /// <summary>执行全部 SELECT 并补充 ADO.NET 类型元数据；按模式版本复用描述缓存。</summary>
-    /// <param name = "text">待匹配的词法文本或 JSON 文本。</param>
-    /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
-    /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
-    internal IReadOnlyList<SqlResult> QueryResults(string text, IReadOnlyDictionary<string, object?> parameters)
+    /// <summary>在一个一致快照上执行已经解析的只读语句。</summary>
+    /// <param name="statements">已经解析的只读语句。</param>
+    /// <param name="parameters">语句参数。</param>
+    /// <returns>按语句顺序返回的结果集合。</returns>
+    private IReadOnlyList<SqlResult> QueryResults(List<SqlStatement> statements, IReadOnlyDictionary<string, object?> parameters)
     {
-        if (Volatile.Read(ref _sqlTransaction) is { } transaction)
-            return transaction.Query(text, parameters);
         if (_storage is Database database)
-            return database.Read(static (snapshot, state) => state.Owner.QueryResults(new SqlSession(state.Owner, snapshot), state.Text, state.Parameters), (Owner: this, Text: text, Parameters: parameters));
-        return QueryResultsStorage(text, parameters);
+            return database.Read(static (snapshot, state) => state.Owner.QueryResults(new SqlSession(state.Owner, snapshot), state.Statements, state.Parameters),
+                (Owner: this, Statements: statements, Parameters: parameters));
+        return _storage.Read(snapshot => QueryResults(new SqlSession(this, snapshot), statements, parameters));
     }
 
-    /// <summary>通过可替换存储后端执行多结果集读取。</summary>
-    /// <param name = "text">待匹配的词法文本或 JSON 文本。</param>
-    /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
-    /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
-    private IReadOnlyList<SqlResult> QueryResultsStorage(string text, IReadOnlyDictionary<string, object?> parameters) => _storage.Read(s => QueryResults(new SqlSession(this, s), text, parameters));
-    /// <summary>执行全部 SELECT 并补充 ADO.NET 类型元数据；按模式版本复用描述缓存。</summary>
-    /// <param name = "text">待匹配的词法文本或 JSON 文本。</param>
-    /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
-    /// <param name = "session">持有当前 SQL 私有变更的会话。</param>
-    /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
-    private IReadOnlyList<SqlResult> QueryResults(SqlSession session, string text, IReadOnlyDictionary<string, object?> parameters)
+    /// <summary>按顺序执行同一会话中的只读语句。</summary>
+    /// <param name="session">当前执行会话。</param>
+    /// <param name="statements">已经解析的只读语句。</param>
+    /// <param name="parameters">语句参数。</param>
+    /// <returns>按语句顺序返回的结果集合。</returns>
+    private IReadOnlyList<SqlResult> QueryResults(SqlSession session, List<SqlStatement> statements, IReadOnlyDictionary<string, object?> parameters)
     {
-        var statements = Parse(text);
-        if (statements.Count == 0 || statements.Any(s => s is not Select))
-            throw new SqlException("Reader requires SELECT statements");
         var results = new SqlResult[statements.Count];
         for (int i = 0; i < statements.Count; i++)
         {
-            var select = (Select)statements[i];
-            var result = session.Query(select, parameters);
-            if (result.FieldTypes.Count == result.Columns.Count)
+            if (statements[i] is not Select select)
+                throw new SqlException("Reader requires SELECT statements");
+            results[i] = QueryResult(session, select, parameters);
+        }
+        return results;
+    }
+
+    /// <summary>执行 SELECT 并补充按模式版本复用的 ADO.NET 类型元数据。</summary>
+    /// <param name="session">当前执行会话。</param>
+    /// <param name="select">已经解析的 SELECT 节点。</param>
+    /// <param name="parameters">语句参数。</param>
+    /// <returns>包含列类型描述的物化结果。</returns>
+    private SqlResult QueryResult(SqlSession session, Select select, IReadOnlyDictionary<string, object?> parameters)
+    {
+        var result = session.Query(select, parameters);
+        if (result.FieldTypes.Count == result.Columns.Count)
+            return result;
+
+        static bool Parameter(Expr e) => e.Op == "parameter" || e.Args.Any(Parameter);
+        if (session.SchemaChanged || select.Columns.Any(p => Parameter(p.Expr)))
+            result.FieldTypes = session.Describe(select, parameters);
+        else
+            lock (_cacheGate)
             {
-                results[i] = result;
-                continue;
-            }
-
-            static bool Parameter(Expr e) => e.Op == "parameter" || e.Args.Any(Parameter);
-            if (session.SchemaChanged || select.Columns.Any(p => Parameter(p.Expr)))
-                result.FieldTypes = session.Describe(select, parameters);
-            else
-                lock (_cacheGate)
+                if (_descriptionVersion != session.SchemaVersion || _descriptions.Count > 1024)
                 {
-                    if (_descriptionVersion != session.SchemaVersion || _descriptions.Count > 1024)
-                    {
-                        _descriptions.Clear();
-                        _descriptionVersion = session.SchemaVersion;
-                    }
-
-                    if (!_descriptions.TryGetValue(select, out var types))
-                        _descriptions[select] = types = session.Describe(select, parameters);
-                    result.FieldTypes = types;
+                    _descriptions.Clear();
+                    _descriptionVersion = session.SchemaVersion;
                 }
 
-            results[i] = result;
-        }
-
-        return results;
+                if (!_descriptions.TryGetValue(select, out var types))
+                    _descriptions[select] = types = session.Describe(select, parameters);
+                result.FieldTypes = types;
+            }
+        return result;
     }
 
     /// <summary>解析 SQL 并缓存语法树，不捕获参数值或查询结果。</summary>
@@ -247,17 +244,74 @@ public sealed partial class SqlDatabase
                 });
         }
 
-        /// <summary>在同一事务可见状态中查询，校验全局版本并保留私有暂存变更。</summary>
-        /// <param name = "text">待匹配的词法文本或 JSON 文本。</param>
-        /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
-        /// <returns>按方法规定的顺序和可见性组织的结果集合。</returns>
-        public IReadOnlyList<SqlResult> Query(string text, IReadOnlyDictionary<string, object?> parameters)
+        /// <summary>在活动事务快照上执行一个已解析的 SELECT。</summary>
+        /// <param name="select">待执行的 SELECT 节点。</param>
+        /// <param name="parameters">查询参数。</param>
+        /// <returns>带列元数据的事务可见查询结果。</returns>
+        internal SqlResult Query(Select select, IReadOnlyDictionary<string, object?> parameters)
+        {
+            lock (_sync)
+                return owner._storage.Read(current =>
+                {
+                    Check(current);
+                    return owner.QueryResult(_session, select, parameters);
+                });
+        }
+
+        /// <summary>在当前事务快照上查询已经解析的 SELECT。</summary>
+        /// <param name="statements">只读语句集合。</param>
+        /// <param name="parameters">查询参数。</param>
+        /// <returns>事务可见的查询结果。</returns>
+        internal IReadOnlyList<SqlResult> Query(List<SqlStatement> statements, IReadOnlyDictionary<string, object?> parameters)
         {
             lock (_sync)
                 return owner._storage.Read(s =>
                 {
                     Check(s);
-                    return owner.QueryResults(_session, text, parameters);
+                    return owner.QueryResults(_session, statements, parameters);
+                });
+        }
+
+        /// <summary>在活动事务的可见数据上直接读取整数主键。</summary>
+        /// <param name="table">目标表名。</param>
+        /// <param name="id">要查找的整数主键。</param>
+        /// <param name="columns">返回的列名。</param>
+        /// <returns>事务可见的记录或空结果。</returns>
+        internal SqlResult ReadPrimaryKey(string table, long id, string[] columns)
+        {
+            lock (_sync)
+                return owner._storage.Read(current =>
+                {
+                    Check(current);
+                    return _session.ReadPrimaryKey(table, id, columns);
+                });
+        }
+
+        /// <summary>在活动事务中执行读写批次，失败时撤销该批次。</summary>
+        /// <param name="statements">已解析的读写语句。</param>
+        /// <param name="parameters">批次参数。</param>
+        /// <returns>返回行与受影响行数。</returns>
+        internal SqlReaderResult ReadWriteResults(List<SqlStatement> statements, IReadOnlyDictionary<string, object?> parameters)
+        {
+            lock (_sync)
+                return owner._storage.Read(current =>
+                {
+                    Check(current);
+                    var before = _session.SaveStateAtCurrent();
+                    try
+                    {
+                        return owner.ReadWriteResults(_session, statements, parameters);
+                    }
+                    catch
+                    {
+                        _session.RestoreState(before);
+                        throw;
+                    }
+                    finally
+                    {
+                        if (_savepoints.Count == 0)
+                            _session.ForgetUndo();
+                    }
                 });
         }
 

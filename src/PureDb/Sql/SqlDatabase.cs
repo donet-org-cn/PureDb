@@ -103,9 +103,20 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
         var statements = Parse(sql);
         if (statements.Count != 1 || statements[0] is not Select select)
             throw new SqlException("Query requires one SELECT");
+        return QueryPrepared(select, parameters);
+    }
+
+    /// <summary>执行已经解析的查询，按当前模式和参数重新绑定。</summary>
+    /// <param name="select">可重用的 SELECT 节点。</param>
+    /// <param name="parameters">每次执行的参数。</param>
+    /// <param name="transaction">调用方连接的活动事务。</param>
+    /// <returns>物化查询结果及执行计划。</returns>
+    internal SqlResult QueryPrepared(Select select, IReadOnlyDictionary<string, object?>? parameters, TransactionSession? transaction = null)
+    {
         parameters ??= EmptyParameters;
-        if (Volatile.Read(ref _sqlTransaction) is { } transaction)
-            return transaction.Query(sql, parameters)[0];
+        transaction ??= Volatile.Read(ref _sqlTransaction);
+        if (transaction is not null)
+            return transaction.Query(select, parameters);
         if (_storage is Database database)
             return database.Read(static (snapshot, state) => new SqlSession(state.Owner, snapshot).Query(state.Select, state.Parameters), (Owner: this, Select: select, Parameters: parameters));
         return QueryStorage(select, parameters);
@@ -143,9 +154,7 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
             return copy;
         }
 
-        var parsed = commands.Select(c => (Statements: Parse(c.Text), Parameters: c.Parameters is null ? EmptyParameters : c.Parameters.Count <= 8
-            ? new SqlParameterSnapshot(c.Parameters, CopyParameter)
-            : (IReadOnlyDictionary<string, object?>)c.Parameters.ToDictionary(p => p.Key, p => CopyParameter(p.Value), StringComparer.Ordinal))).ToArray();
+        var parsed = commands.Select(c => (Statements: Parse(c.Text), Parameters: SnapshotParameters(c.Parameters, CopyParameter))).ToArray();
         if (Volatile.Read(ref _sqlTransaction) is not null || parsed.Any(c => c.Statements.Any(s => s is SqlTransactionControl)))
             return ExecuteSqlControlAsync(parsed, cancellationToken);
         return _storage.TransformAsync(snapshot =>
@@ -159,6 +168,15 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
             return (session.Mutations.Values.ToArray(), affected);
         }, cancellationToken);
     }
+
+    /// <summary>为排队写入冻结参数名称和可变值。</summary>
+    /// <param name="parameters">调用方的参数集合，可省略。</param>
+    /// <param name="copy">复制可变值的委托。</param>
+    /// <returns>独立的参数快照。</returns>
+    private static IReadOnlyDictionary<string, object?> SnapshotParameters(IReadOnlyDictionary<string, object?>? parameters, Func<object?, object?> copy) =>
+        parameters is null || parameters.Count == 0 ? EmptyParameters : parameters.Count <= 8
+            ? new SqlParameterSnapshot(parameters, copy)
+            : parameters.ToDictionary(p => p.Key, p => copy(p.Value), StringComparer.Ordinal);
 
     /// <summary>压缩底层文件以回收历史记录占用的空间。</summary>
     /// <param name = "cancellationToken">取消请求；已准入写入不会因取消而返回不明确的提交结果。</param>
@@ -692,7 +710,7 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
     /// <param name = "columns">需要读取并输出的零基列序号，允许重复。</param>
     /// <param name = "indexOnly">是否可以仅从主键索引得到结果，无需读取行载荷。</param>
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>
-    private object?[]? ProjectRow(SqlTable table, long id, int[] columns, bool indexOnly)
+    private object?[]? ProjectRow(SqlTable table, long id, ReadOnlySpan<int> columns, bool indexOnly)
     {
         long key = StorageId(table, id);
         if (_mutations is not null && _mutations.TryGetValue(key, out var mutation))
@@ -867,30 +885,32 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
     /// <summary>选择安全的主键 DML 专用路径，其他结构回退到通用执行器。</summary>
     /// <param name = "statement">本次待编译或执行的已解析语句。</param>
     /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
+    /// <param name = "output">可选的顶层写入结果接收器。</param>
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
-    private int ExecuteCore(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters)
+    private int ExecuteCore(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters, SqlWriteOutput? output)
     {
-        if (!Catalog.ManagedWrites && statement is Update update && !ExtendedExpression(update.Where) && !update.Assignments.Any(a => ExtendedExpression(a.Value)) && !owner.UsesFunction(update.Where) && !update.Assignments.Any(a => owner.UsesFunction(a.Value)))
+        if (output is null && !Catalog.ManagedWrites && statement is Update update && !ExtendedExpression(update.Where) && !update.Assignments.Any(a => ExtendedExpression(a.Value)) && !owner.UsesFunction(update.Where) && !update.Assignments.Any(a => owner.UsesFunction(a.Value)))
         {
             var table = Catalog.Table(update.Table);
             if (owner.DmlPlan(update, table) is { Supported: true } plan)
                 return ExecutePrimaryDml(plan, table, parameters);
         }
-        else if (!Catalog.ManagedWrites && statement is Delete delete && !ExtendedExpression(delete.Where) && !owner.UsesFunction(delete.Where))
+        else if (output is null && !Catalog.ManagedWrites && statement is Delete delete && !ExtendedExpression(delete.Where) && !owner.UsesFunction(delete.Where))
         {
             var table = Catalog.Table(delete.Table);
             if (owner.DmlPlan(delete, table) is { Supported: true } plan)
                 return ExecutePrimaryDml(plan, table, parameters);
         }
 
-        return ExecuteGeneral(statement, parameters);
+        return ExecuteGeneral(statement, parameters, output);
     }
 
     /// <summary>执行 DDL/DML 并仅暂存变更；整个调用成功后由存储层原子提交。</summary>
     /// <param name = "statement">本次待编译或执行的已解析语句。</param>
     /// <param name = "parameters">本次调用的参数值或编译期间收集的参数名称。</param>
+    /// <param name = "output">可选的顶层写入结果接收器。</param>
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
-    private int ExecuteGeneral(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters)
+    private int ExecuteGeneral(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters, SqlWriteOutput? output)
     {
         switch (statement)
         {
@@ -1068,10 +1088,11 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
                     if (insert.Upsert is null)
                     {
                         WriteRow(target, row, null, changedColumns);
+                        output?.Insert(target, row);
                         inserted++;
                     }
                     else
-                        inserted += UpsertRow(target, row, changedColumns, insert.Upsert, upsertActions!, automatic);
+                        inserted += UpsertRow(target, row, changedColumns, insert.Upsert, upsertActions!, automatic, output);
                 }
 
                 return inserted;
@@ -1095,6 +1116,7 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
                     foreach (var a in assignments)
                         row[a.Column] = a.Value(original);
                     WriteRow(updated, row, original, updatedColumns);
+                    output?.Add(row);
                     affected++;
                 }
 
@@ -1112,6 +1134,7 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
                     if (filter is not null && SqlValueComparer.Truth(filter(row)) != true)
                         continue;
                     DeleteRow(deleted, row);
+                    output?.Add(row);
                     removed++;
                 }
 

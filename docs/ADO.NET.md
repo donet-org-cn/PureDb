@@ -91,6 +91,8 @@ adapter.Fill(table);
 
 支持同步/异步入口、ExecuteNonQuery、ExecuteScalar、ExecuteReader、多条 SELECT 的 NextResult、字段名称/类型、空结果基本字段类型、GetValues、GetBytes/GetChars 分段读取、DataTable.Load、DataAdapter.Fill。DataAdapter.Update 需要手工配置 InsertCommand/UpdateCommand/DeleteCommand 和参数 SourceColumn；没有自动生成 DML 的 CommandBuilder。
 
+原生模式从 `1.1.0` 起支持 `ExecuteReader` 和 `ExecuteScalar` 执行包含写入的批次。可用 `INSERT ... RETURNING id` 获取生成值，或通过 `NextResult` 读取批次中的多个结果集。任一语句失败时撤销整个批次。`RecordsAffected` 统计直接修改的行数，纯查询返回 `-1`。`SchemaOnly` 拒绝包含写入的批次。`ReadPrimaryKey` 可通过打开的连接直接读取整数主键，沿用该连接的活动事务。
+
 支持 `GetSchema("Tables")`、`GetSchema("Columns")` 及限制条件，目前只枚举已提交的基表，不提供视图和事务内模式目录。读取器基于已物化的结果集，遍历时不持有数据库锁；这不是大型结果的流式游标。SequentialAccess 不会减少物化内存，SchemaOnly 目前也会先执行只读查询再抑制行输出。动态 JSON 提取和全 NULL 表达式的空结果字段类型可能为 Object。KeyInfo 元数据尚未实现，显式请求会报错。
 
 ## 并发、取消和兼容边界
@@ -99,7 +101,7 @@ adapter.Fill(table);
 
 取消令牌支持调用开始前检查和写队列/临界区准入取消；写请求一旦准入，等待确定的提交结果，避免把成功提交误报为取消。同步查询/事务内求值不能在中途被强制打断；CommandTimeout/Cancel 对读取在执行前后检查，对写入适用准入规则。异步入口不表示扫描已改为异步 I/O。
 
-未实现：存储过程、输出参数、连接池、分布式/环境事务、自动 CommandBuilder、EF Core 提供程序、完整 SQLite SQL/PRAGMA/类型兼容。Dapper 等依赖通用 ADO.NET 的库可以按接口接入，但本轮没有安装这些第三方库做集成认证。
+存储过程、输出参数、ADO.NET 连接池、分布式/环境事务、自动 CommandBuilder 和完整的 SQLite `PRAGMA` 超出当前支持范围。可选的 EF Core、FreeSql 和 SqlSugar 集成包见 [ORM 接入指南](ORM.md)。
 
 验证命令：
 

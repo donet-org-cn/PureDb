@@ -645,7 +645,7 @@ internal static class SqlCodec
     /// <param name = "columns">行编码中预期存在的列数量。</param>
     /// <param name = "projection">需要输出的列序号数组，允许同一列重复出现。</param>
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>
-    public static object?[] DecodeProjection(ReadOnlySpan<byte> bytes, int columns, int[] projection)
+    public static object?[] DecodeProjection(ReadOnlySpan<byte> bytes, int columns, ReadOnlySpan<int> projection)
     {
         if (projection.Length == 1)
             return [DecodeColumn(bytes, columns, projection[0])];
@@ -667,7 +667,7 @@ internal static class SqlCodec
         }
         for (int column = 0; column < columns; column++)
         {
-            int first = Array.IndexOf(projection, column);
+            int first = projection.IndexOf(column);
             var value = reader.Read(first >= 0);
             if (first >= 0)
             {

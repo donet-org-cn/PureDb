@@ -5,9 +5,12 @@ internal sealed partial class SqlSession
     /// <summary>执行一条语句，含约束和触发器时记录撤销位置并验证即时外键。</summary>
     /// <param name = "statement">已解析语句。</param>
     /// <param name = "parameters">本次参数。</param>
+    /// <param name = "output">可选的顶层写入结果接收器。</param>
     /// <returns>直接受影响行数，不包含级联及触发器写入。</returns>
-    internal int Execute(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters)
+    internal int Execute(SqlStatement statement, IReadOnlyDictionary<string, object?> parameters, SqlWriteOutput? output = null)
     {
+        if (statement is SqlReturning returning)
+            return ExecuteReturning(returning, parameters).Affected;
         if (_executionDepth == 0 && _extendedState is { CheckGetters: not null } checkState && checkState.CheckEpoch != owner.FunctionEpoch)
         {
             checkState.CheckGetters.Clear();
@@ -15,14 +18,14 @@ internal sealed partial class SqlSession
         }
 
         if (statement is SqlWithStatement with)
-            return ExecuteWith(with, parameters);
+            return ExecuteWith(with, parameters, output);
         if (!Catalog.ManagedWrites)
-            return ExecuteCore(statement, parameters);
+            return ExecuteCore(statement, parameters, output);
         var state = SaveStateAtCurrent();
         _executionDepth++;
         try
         {
-            int affected = ExecuteCore(statement, parameters);
+            int affected = ExecuteCore(statement, parameters, output);
             if (_executionDepth == 1)
                 ValidateForeignKeys(false, state.Position);
             return affected;
@@ -41,8 +44,9 @@ internal sealed partial class SqlSession
     /// <summary>为增删改建立独立 WITH 作用域，结束时释放临时结果。</summary>
     /// <param name = "statement">带公共表表达式的增删改语句。</param>
     /// <param name = "parameters">调用参数。</param>
+    /// <param name = "output">可选的顶层写入结果接收器。</param>
     /// <returns>直接受影响行数。</returns>
-    private int ExecuteWith(SqlWithStatement statement, IReadOnlyDictionary<string, object?> parameters)
+    private int ExecuteWith(SqlWithStatement statement, IReadOnlyDictionary<string, object?> parameters, SqlWriteOutput? output)
     {
         var names = _namedSources;
         var sources = _sourceCache;
@@ -53,7 +57,7 @@ internal sealed partial class SqlSession
         {
             foreach (var cte in statement.Ctes)
                 _namedSources[cte.Name] = MaterializeCte(cte, statement.Recursive, parameters);
-            return Execute(statement.Statement, parameters);
+            return Execute(statement.Statement, parameters, output);
         }
         finally
         {

@@ -7,9 +7,9 @@
 
 PureDb 是用于 .NET 应用本地存储的 C# 数据库，提供 SQL、键值读写、JSON、事务、ADO.NET 及文件加密。数据库在应用进程内运行，核心与 SQLite 文件兼容包均以 .NET 10 为目标，运行时无需原生 SQLite 库。
 
-**当前稳定版为 `1.0.0`。** [GitHub Release](https://github.com/donet-org-cn/PureDb/releases/tag/v1.0.0) · [PureDb](https://www.nuget.org/packages/PureDb/1.0.0) · [PureDb.SqliteCompatibility](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.0.0) · [更新记录](CHANGELOG.md)
+**正式版 `1.1.0`。** [PureDb](https://www.nuget.org/packages/PureDb/1.1.0) · [SQLite 兼容包](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.1.0) · [ORM 接入](docs/ORM.md) · [更新记录](CHANGELOG.md)
 
-[快速开始](#快速开始) · [常用操作](#常用操作) · [功能对比](#与-sqlite-的功能对比) · [性能实测](#与-sqlite-的性能对比) · [构建与验证](#构建与验证)
+[快速开始](#快速开始) · [常用操作](#常用操作) · [ORM 接入](#可选的-orm-支持) · [功能对比](#与-sqlite-的功能对比) · [性能实测](#与-sqlite-的性能对比) · [构建与验证](#构建与验证)
 
 ## 选择文件模式
 
@@ -28,7 +28,7 @@ PureDb 是用于 .NET 应用本地存储的 C# 数据库，提供 SQL、键值�
 ```bash
 dotnet new console -n PureDbDemo -f net10.0
 cd PureDbDemo
-dotnet add package PureDb --version 1.0.0
+dotnet add package PureDb --version 1.1.0
 ```
 
 把下面的代码保存为 `Program.cs`，运行 `dotnet run`。它会创建 `app.dbx`，写入一条记录，再按主键读出 JSON 字段。重复运行会更新同一行。
@@ -105,6 +105,12 @@ Console.WriteLine(await command.ExecuteScalarAsync());
 
 原生 `Database` 和 `SqlDatabase` 默认独占，`PureDbConnection` 默认使用 `Shared`。多个进程同时访问同一库时，所有连接都须使用 `Shared`，写事务仍串行。显式事务遇到并发冲突时，应用需重试整个事务。默认的 `Full` 模式在确认提交前刷盘。`Buffered` 模式在写入交给系统缓存后确认，断电时最近确认的写入可能丢失。详见 [ADO.NET 指南](docs/ADO.NET.md)与[多进程和持久性](docs/USAGE.md#多进程和持久性)。
 
+### 可选的 ORM 支持
+
+`1.1.0` 提供可独立安装的 EF Core 10、FreeSql 和 SqlSugar 支持包。三个包都直接打开原生 `.dbx` 文件，支持通过 `DatabaseEncryption` 传入加密凭据和通过实体 API 执行常用读写。热主键点查可用 `ReadPrimaryKey` 跳过 SQL。固定 SQL 可用 `PrepareQuery` 解析一次，多次绑定参数。[安装步骤、代码示例及支持范围](docs/ORM.md)
+
+Windows x64 热主键点查中，直查和预解析 SQL 分别为 0.197 和 0.228 µs/次。EF Core 编译查询从 8.747 降至 2.789 µs/次。FreeSql 复用已打开的连接后从 914.265 降至 23.351 µs/次。[全部路径、分配量和复现命令](docs/ORM.md#本机点查基准)
+
 ### 加密与单文件备份
 
 把应用提供的口令放入 `PUREDB_PASSWORD` 环境变量即可运行示例。重开使用相同凭据，已有 32 字节密钥也可传给 `DatabaseEncryption.FromKey`。ADO.NET 通过连接的 `Encryption` 属性设置凭据。
@@ -132,7 +138,7 @@ db.Backup($"private-backup-{Guid.NewGuid():N}.dbx");
 核心包可以导入和导出 SQLite 文件。只有调用下面的兼容入口原地访问文件时，才需要另装兼容包。
 
 ```bash
-dotnet add package PureDb.SqliteCompatibility --version 1.0.0
+dotnet add package PureDb.SqliteCompatibility --version 1.1.0
 ```
 
 以下示例用快速开始创建的 `app.dbx` 导出 `users.sqlite`，用兼容包原地更新一行，再导入成 `imported.dbx`。两个目标都须为新文件。
@@ -162,18 +168,18 @@ Windows 和 Linux 均支持此兼容入口。Linux 需在专用进程中启用 `
 
 ## 与 SQLite 的功能对比
 
-| 能力 | PureDb 1.0.0 | 原版 SQLite |
+| 能力 | PureDb 1.1.0 | 原版 SQLite |
 | --- | --- | --- |
 | 运行方式 | C# 和 .NET 10 实现，核心包随应用部署。验证了 Windows x64、Linux x64 和 Linux ARM64 的 Native AOT。 | C 内核。可在 .NET 中通过 Microsoft.Data.Sqlite 等提供程序使用。 |
 | 文件与 KV | 原生 `.dbx` 使用带索引检查点的事务日志。独立 KV API 支持有符号 64 位 ID、整数二级键与 BLOB。 | SQLite 3 文件使用 B-tree 页面。KV 可用 SQL 表实现。 |
 | 表结构和类型 | 单列整数主键，严格的列类型。支持普通、唯一、复合及受支持的 JSON 路径索引。 | 支持更完整的类型亲和性、STRICT 表、复合主键、表达式索引和部分索引。 |
 | SQL 查询 | 参数、INNER/LEFT/RIGHT/FULL/CROSS JOIN、子查询、CTE、分组、集合运算和窗口函数，分别有语法边界。 | 支持更完整的 SQL 语法、优化器和函数集。 |
-| 约束与写入 | CHECK、外键、单分支 UPSERT、视图和行触发器。外键始终启用。 | 支持多分支 UPSERT、较完整的触发器和外键配置。 |
-| 额外语法与扩展 | 尚未实现 `ALTER TABLE`、`RETURNING`、`ATTACH`、`PRAGMA`、FTS 和 RTree。 | 支持这些语法，并可通过相应扩展使用 FTS5 和 RTree。 |
+| 约束与写入 | CHECK、外键、单分支 UPSERT、视图和行触发器。原生 ADO.NET 支持 `RETURNING` 返回列、字面量和参数。 | 支持多分支 UPSERT、`RETURNING`、较完整的触发器和外键配置。 |
+| 额外语法与扩展 | 维护操作使用 C# API。`ALTER TABLE`、`ATTACH`、`PRAGMA`、FTS 和 RTree 超出当前支持范围。 | 支持这些语法，并可通过相应扩展使用 FTS5 和 RTree。 |
 | JSON | JSON 文本、JSON5 输入、常用路径函数与 `json_each` / `json_tree`。原生 JSONB 采用 PJB1，可通过文本交换。 | 自带 JSON 函数与 SQLite JSONB 格式。 |
 | 事务与多进程 | SQL 和 ADO.NET 支持事务、保存点及乐观 Serializable。原生 Shared 模式支持多进程，写入串行。 | 支持回滚日志和 WAL，WAL 允许读写并行，写事务同样串行。 |
 | 磁盘加密与备份 | 原生 AES-256-GCM、已提交数据的一致备份、加密迁移和密钥轮换。`CompactAsync` 回收过期记录所占空间。 | 标准数据库为明文，加密可由 SEE 或 SQLCipher 等扩展提供。有在线备份 API、`VACUUM` 和 `integrity_check`。 |
-| .NET API 和用户函数 | 内置 ADO.NET 和 C# 标量函数。查询结果会物化，尚未提供 EF Core 提供程序和自定义聚合。 | .NET 接口随所选提供程序而定，原生 SQLite 提供标量、聚合和窗口函数扩展接口。 |
+| .NET API 和用户函数 | 内置 ADO.NET 和 C# 标量函数，有 EF Core 10、FreeSql 和 SqlSugar 支持包。查询结果会物化。 | .NET 接口随所选提供程序而定，原生 SQLite 提供标量、聚合和窗口函数扩展接口。 |
 | SQLite 文件互操作 | 核心包支持受限模式的导入导出，兼容包支持八种页大小、UTF-8 与两种 UTF-16 编码，以及独占回滚日志模式。 | 使用 SQLite 自有文件格式与原生锁协议，包括 WAL。 |
 
 [PureDb SQL 支持范围](docs/SQL-SUPPORT.md) · [SQLite SQL 文档](https://www.sqlite.org/lang.html) · [SQLite 扩展](https://www.sqlite.org/docs.html#extensions) · [SQLite JSON](https://www.sqlite.org/json1.html) · [SQLite WAL](https://www.sqlite.org/wal.html) · [SQLite 备份](https://www.sqlite.org/backup.html) · [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/)
@@ -241,7 +247,8 @@ Windows 和 Linux 均支持此兼容入口。Linux 需在专用进程中启用 `
 | --- | --- |
 | [src/PureDb](src/PureDb) | KV、原生文件引擎、SQL、加密、ADO.NET 与 SQLite 导入导出。 |
 | [src/PureDb.SqliteCompatibility](src/PureDb.SqliteCompatibility) | SQLite 文件原地读写和对应的 ADO.NET 连接。 |
-| [tests](tests) | SQL 差分、存储恢复、文件互操作和 Native AOT 测试。 |
+| [src/PureDb.EntityFrameworkCore](src/PureDb.EntityFrameworkCore)、[src/PureDb.FreeSql](src/PureDb.FreeSql)、[src/PureDb.SqlSugar](src/PureDb.SqlSugar) | 可选的 ORM 接入包。 |
+| [tests](tests) | SQL 差分、存储恢复、文件互操作、ORM 集成和 Native AOT 测试。 |
 | [benchmarks](benchmarks) | 基准程序和原始结果。 |
 | [docs](docs) | 使用指南、SQL 支持清单、兼容性与性能报告。 |
 
@@ -253,9 +260,9 @@ Windows 和 Linux 均支持此兼容入口。Linux 需在专用进程中启用 `
 dotnet build PureDb.slnx -c Release
 python scripts/prepare-sqlite.py
 python scripts/test.py
-python scripts/stable-evidence.py verify --release
+python scripts/stable-evidence.py verify
 ```
 
-正式版在 Windows x64 和 Linux ARM64 上分别通过 175 个固定 SQL 用例、66 个文件互操作用例、134 条 SQL/JSON/JOIN 差分、160 条排序差分及 100 万次随机变更。Native AOT 回归还覆盖 Linux x64。[基准复现](docs/BENCHMARKS.md) · [正式版验证](docs/STABLE-PERFORMANCE.md) · [打包和发布](docs/RELEASING.md)
+1.0.0 在 Windows x64 和 Linux ARM64 上分别通过 175 个固定 SQL 用例、66 个文件互操作用例、134 条 SQL/JSON/JOIN 差分、160 条排序差分及 100 万次随机变更。Native AOT 回归还覆盖 Linux x64。[基准复现](docs/BENCHMARKS.md) · [1.0.0 平台实测](docs/STABLE-PERFORMANCE.md) · [打包和发布](docs/RELEASING.md)
 
 项目采用 [MIT 许可](LICENSE)。部分实现的来源和版权声明见[第三方声明](THIRD-PARTY-NOTICES.md)。

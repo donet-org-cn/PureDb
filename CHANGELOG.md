@@ -1,5 +1,11 @@
 # PureDb 变更记录
 
+## 1.1.0
+
+- 增加独立的 EF Core 10、FreeSql 和 SqlSugar 集成包。使用各 ORM 的实体 API 操作原生 `.dbx`，可选文件加密，并支持常用查询、读写和事务。
+- `ReadPrimaryKey` 直接访问原生整数主键。`PrepareQuery` 解析一次 SELECT 并复用其语法树，执行时使用当前模式和参数。
+- 原生 ADO.NET 支持数据修改语句的 `RETURNING` 和原子读写批次，支持同一批次内读取 ORM 所需的生成主键和受影响行数。[ORM 接入和示例](docs/ORM.md)
+
 ## 1.0.0
 
 - 新建原生数据库、备份和导入的原生目标默认使用 `.dbx`。旧 `.pdb` 和已有无扩展名文件可直接打开，SQLite 兼容模式保留指定的文件名。

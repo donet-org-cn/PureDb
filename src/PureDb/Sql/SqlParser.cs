@@ -223,7 +223,14 @@ internal sealed partial class SqlParser
         {
             if (Eat(";"))
                 continue;
-            statements.Add(Statement());
+            var statement = Statement();
+            if (Eat("RETURNING"))
+            {
+                if ((statement is SqlWithStatement with ? with.Statement : statement) is not (Insert or Update or Delete))
+                    throw Error("RETURNING requires INSERT, UPDATE or DELETE");
+                statement = new SqlReturning(statement, ReadProjections());
+            }
+            statements.Add(statement);
             if (Current.Kind != "end")
                 Need(";");
         }
@@ -327,6 +334,10 @@ internal sealed partial class SqlParser
                         {
                             Need("NULL");
                             required = true;
+                        }
+                        else if (Eat("NULL"))
+                        {
+                            // 显式 NULL 与默认可空相同，已有主键或 NOT NULL 约束仍生效。
                         }
                         else if (Eat("UNIQUE"))
                             uq = true;
@@ -505,14 +516,7 @@ internal sealed partial class SqlParser
             bool distinct = Eat("DISTINCT");
             if (!distinct)
                 Eat("ALL");
-            var cols = new List<Projection>();
-            do
-            {
-                var expr = Expression();
-                string? alias = Eat("AS") ? Name() : Current.Kind is "word" or "quoted" && !Reserved.Contains(Current.Text) ? Name() : null;
-                cols.Add(new(expr, alias));
-            }
-            while (Eat(","));
+            var cols = ReadProjections();
             var from = Eat("FROM") ? ReadSource() : new Source("", "");
             var joins = new List<Join>();
             while (Is(",") || Is("JOIN") || Is("INNER") || Is("LEFT") || Is("RIGHT") || Is("FULL") || Is("CROSS"))
@@ -571,6 +575,21 @@ internal sealed partial class SqlParser
 
             return AnalyzeQuery(new Select(cols, from, joins, where, groups, having, [], null, null, distinct) { Windows = windows });
         }
+    }
+
+    /// <summary>读取 SELECT 或 RETURNING 的结果表达式和可选别名。</summary>
+    /// <returns>保留原始列序的投影列表。</returns>
+    private List<Projection> ReadProjections()
+    {
+        var projections = new List<Projection>();
+        do
+        {
+            var expression = Expression();
+            string? alias = Eat("AS") ? Name() : Current.Kind is "word" or "quoted" && !Reserved.Contains(Current.Text) ? Name() : null;
+            projections.Add(new(expression, alias));
+        }
+        while (Eat(","));
+        return projections;
     }
 
     /// <summary>解析整个复合查询共用的 ORDER BY 和 LIMIT。</summary>

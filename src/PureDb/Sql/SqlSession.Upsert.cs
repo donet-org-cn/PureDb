@@ -80,8 +80,9 @@ internal sealed partial class SqlSession
     /// <param name = "upsert">冲突处理分支。</param>
     /// <param name = "actions">本次语句复用的已绑定更新动作。</param>
     /// <param name = "automatic">主键是否由本次插入自动分配。</param>
+    /// <param name = "output">可选的顶层写入结果接收器。</param>
     /// <returns>插入或更新为 1，DO NOTHING 或过滤不通过为 0。</returns>
-    private int UpsertRow(SqlTable table, object?[] row, string[] columns, SqlUpsert upsert, SqlUpsertActions actions, bool automatic)
+    private int UpsertRow(SqlTable table, object?[] row, string[] columns, SqlUpsert upsert, SqlUpsertActions actions, bool automatic, SqlWriteOutput? output)
     {
         for (int i = 0; i < row.Length; i++)
             row[i] = Coerce(table.Columns[i], row[i]);
@@ -92,6 +93,7 @@ internal sealed partial class SqlSession
         {
             Store(table, row);
             FireTriggers("AFTER", "INSERT", table, null, row, columns);
+            output?.Insert(table, row);
             return 1;
         }
 
@@ -107,6 +109,7 @@ internal sealed partial class SqlSession
         foreach (var assignment in actions.Assignments)
             updated[assignment.Column] = assignment.Value(input);
         WriteRow(table, updated, original, upsert.Assignments.Select(a => a.Column).ToArray());
+        output?.Add(updated);
         return 1;
     }
 }

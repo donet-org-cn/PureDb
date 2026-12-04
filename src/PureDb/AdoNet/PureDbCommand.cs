@@ -27,7 +27,7 @@ public sealed class PureDbCommand : DbCommand
         Connection = connection;
     }
 
-    /// <summary>要执行的 SQL 文本；读取器接受 SELECT，非查询接口接受 DDL/DML。</summary>
+    /// <summary>要执行的 SQL 文本；读取器也可返回写入语句产生的结果。</summary>
     [AllowNull]
     public override string CommandText { get; set; } = "";
     /// <summary>写入等待的超时秒数，0 表示不设置超时；当前同步查询不支持执行中抢占取消。</summary>
@@ -181,11 +181,11 @@ public sealed class PureDbCommand : DbCommand
         }
     }
 
-    /// <summary>验证并执行查询，返回不持有存储锁的物化读取器。</summary>
+    /// <summary>验证并执行读写批次，返回不持有存储锁的物化读取器。</summary>
     /// <param name="behavior">ADO.NET 读取器的结果、行数及连接关闭行为。</param>
     /// <param name="token">取消请求；原子提交开始后需完成提交或回滚。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    private DbDataReader Reader(CommandBehavior behavior, CancellationToken token)
+    private async ValueTask<DbDataReader> Reader(CommandBehavior behavior, CancellationToken token)
     {
         if ((behavior & CommandBehavior.KeyInfo) != 0)
             throw new NotSupportedException("KeyInfo metadata is not implemented");
@@ -194,10 +194,10 @@ public sealed class PureDbCommand : DbCommand
         try
         {
             source.Token.ThrowIfCancellationRequested();
-            var values = Values();
-            var result = session is null ? _connection!.Engine.QueryResults(CommandText, values) : session.Query(CommandText, values);
-            source.Token.ThrowIfCancellationRequested();
-            return new PureDbDataReader(result, behavior, _connection!);
+            var connection = _connection!;
+            var result = await connection.Engine.ReadCommandAsync(CommandText, Values(), session,
+                (behavior & CommandBehavior.SchemaOnly) != 0, source.Token).ConfigureAwait(false);
+            return new PureDbDataReader(result.Results, behavior, connection, result.Affected);
         }
         finally
         {
@@ -205,15 +205,19 @@ public sealed class PureDbCommand : DbCommand
         }
     }
 
-    /// <summary>执行 SELECT 并返回物化结果的读取器；枚举行时不持有数据库锁。</summary>
+    /// <summary>执行命令并返回物化结果；枚举行时不持有数据库锁。</summary>
     /// <param name="behavior">读取器行为，包括 SchemaOnly、SingleRow、SingleResult 或 CloseConnection。</param>
     /// <returns>当前配置对应的对象；由调用方按其生命周期约定使用和释放。</returns>
-    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => Reader(behavior, CancellationToken.None);
-    /// <summary>检查取消并执行物化查询；当前查询计算仍在调用线程执行。</summary>
+    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+    {
+        var result = Reader(behavior, CancellationToken.None);
+        return result.IsCompletedSuccessfully ? result.Result : result.AsTask().GetAwaiter().GetResult();
+    }
+    /// <summary>检查取消并执行命令；只读查询在调用线程计算，写入按存储配置提交。</summary>
     /// <param name="behavior">读取器行为，包括 SchemaOnly、SingleRow、SingleResult 或 CloseConnection。</param>
     /// <param name="token">取消请求；执行中的同步计算不能被抢占。</param>
     /// <returns>当前配置对应的对象；由调用方按其生命周期约定使用和释放。</returns>
-    protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken token) => Task.FromResult(Reader(behavior, token));
+    protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken token) => Reader(behavior, token).AsTask();
     /// <summary>返回第一结果集第一行第一列；没有行时为 null，SQL NULL 为 DBNull.Value。</summary>
     /// <returns>第一行第一列的值；无行时为 null，SQL NULL 为 DBNull.Value。</returns>
     public override object? ExecuteScalar()
@@ -228,6 +232,6 @@ public sealed class PureDbCommand : DbCommand
     public override async Task<object?> ExecuteScalarAsync(CancellationToken token)
     {
         await using var r = await ExecuteReaderAsync(CommandBehavior.SingleResult | CommandBehavior.SingleRow, token).ConfigureAwait(false);
-        return await r.ReadAsync(token).ConfigureAwait(false) && r.FieldCount > 0 ? r.GetValue(0) : null;
+        return r.Read() && r.FieldCount > 0 ? r.GetValue(0) : null;
     }
 }

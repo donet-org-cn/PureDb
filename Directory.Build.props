@@ -4,9 +4,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>PureDb contributors</Authors>
     <RepositoryUrl>https://github.com/donet-org-cn/PureDb</RepositoryUrl>
@@ -27,4 +27,13 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PureDb' Or '$(MSBuildProjectName)' == 'PureDb.SqliteCompatibility'">
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PureDb.EntityFrameworkCore' Or '$(MSBuildProjectName)' == 'PureDb.FreeSql' Or '$(MSBuildProjectName)' == 'PureDb.SqlSugar'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>ORM.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'PureDb.EntityFrameworkCore' Or '$(MSBuildProjectName)' == 'PureDb.FreeSql' Or '$(MSBuildProjectName)' == 'PureDb.SqlSugar'">
+    <None Include="$(MSBuildThisFileDirectory)docs/ORM.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 </Project>

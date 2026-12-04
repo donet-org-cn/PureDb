@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <Description>SqlSugar integration using native PureDb files with a per-client managed ADO.NET provider.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PureDb/PureDb.csproj" />
+    <PackageReference Include="SqlSugarCoreNoDrive" Version="5.1.4.222" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="[10.0.15,11.0.0)" />
+  </ItemGroup>
+</Project>

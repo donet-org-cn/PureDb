@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -34,7 +34,9 @@ jobs:
       - run: python scripts/verify-public.py
       - run: python scripts/verify-candidate.py
       - run: python scripts/stable-evidence.py verify
-      - run: dotnet pack src/PureDb -c Release --no-build -o artifacts/packages
-      - run: dotnet pack src/PureDb.SqliteCompatibility -c Release --no-build -o artifacts/packages
-      - run: python scripts/verify-packages.py
-      - run: python scripts/package-smoke.py
+      - run: dotnet pack PureDb.slnx -c Release --no-build -o artifacts/packages
+      - run: python scripts/verify-packages.py --include-orm
+      - run: python scripts/package-smoke.py --include-orm
+      - name: Measure ORM point queries on native ARM64
+        if: runner.arch == 'ARM64'
+        run: dotnet run --project tests/PureDb.OrmTests -c Release --no-build -- benchmark

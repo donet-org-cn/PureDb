@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <Description>EF Core 10 relational integration for native PureDb .dbx files, including LINQ, tracked writes and transactions.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PureDb/PureDb.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="[10.0.15,11.0.0)" />
+  </ItemGroup>
+</Project>

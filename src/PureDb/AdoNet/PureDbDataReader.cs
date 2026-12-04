@@ -10,17 +10,20 @@ public sealed class PureDbDataReader : DbDataReader
     private readonly IReadOnlyList<SqlResult> _results;
     private readonly CommandBehavior _behavior;
     private readonly PureDbConnection _connection;
+    private readonly int _recordsAffected;
     private int _result, _row = -1;
     private bool _closed, _positioned;
     /// <summary>关联物化结果、读取行为和所属连接，尚未定位到任何行。</summary>
     /// <param name="results">按语句顺序排列的已物化结果集。</param>
     /// <param name="behavior">ADO.NET 读取器的结果、行数及连接关闭行为。</param>
     /// <param name="connection">拥有当前对象的 ADO.NET 连接。</param>
-    internal PureDbDataReader(IReadOnlyList<SqlResult> results, CommandBehavior behavior, PureDbConnection connection)
+    /// <param name="recordsAffected">直接受影响行数，只读命令为负一。</param>
+    internal PureDbDataReader(IReadOnlyList<SqlResult> results, CommandBehavior behavior, PureDbConnection connection, int recordsAffected)
     {
         _results = results;
         _behavior = behavior;
         _connection = connection;
+        _recordsAffected = recordsAffected;
     }
 
     /// <summary>检查读取器状态后取得当前结果集。</summary>
@@ -49,7 +52,7 @@ public sealed class PureDbDataReader : DbDataReader
     /// <summary>结果嵌套深度；当前始终为 0。</summary>
     public override int Depth => 0;
     /// <summary>非查询影响行数；SELECT 读取器返回 -1。</summary>
-    public override int RecordsAffected => -1;
+    public override int RecordsAffected => _recordsAffected;
 
     /// <summary>按列序号或列名获取当前行的值；SQL NULL 返回 DBNull.Value。</summary>
     /// <param name="ordinal">从 0 开始的列序号。</param>

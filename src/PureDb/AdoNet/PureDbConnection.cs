@@ -175,6 +175,25 @@ public partial class PureDbConnection : DbConnection
     /// <summary>创建绑定到当前连接的强类型 SQL 命令。</summary>
     /// <returns>当前配置对应的对象；由调用方按其生命周期约定使用和释放。</returns>
     public new PureDbCommand CreateCommand() => (PureDbCommand)base.CreateCommand();
+
+    /// <summary>在已打开连接的活动事务或提交快照中直接读取整数主键。</summary>
+    /// <param name="table">目标表名。</param>
+    /// <param name="id">要查找的主键。</param>
+    /// <param name="columns">要返回的列，省略时读取全部可见列。</param>
+    /// <returns>包含零条或一条记录的结果集，无需执行 SQL 文本。</returns>
+    public SqlResult ReadPrimaryKey(string table, long id, params string[] columns) =>
+        Engine.ReadPrimaryKey(table, id, columns, ActiveTransaction?.Session);
+
+    /// <summary>解析一次 SELECT，执行时使用此连接当前的事务。</summary>
+    /// <param name="sql">一条需要重复使用的 SELECT。</param>
+    /// <returns>绑定到本次打开的连接的查询，关闭连接后失效。</returns>
+    public SqlPreparedQuery PrepareQuery(string sql)
+    {
+        var engine = Engine;
+        return engine.PrepareQuery(sql, () => ReferenceEquals(_database, engine)
+            ? ActiveTransaction?.Session : throw new InvalidOperationException("The connection used to prepare the query is closed."));
+    }
+
     /// <summary>创建乐观 Serializable 事务；每次访问及提交验证版本，冲突时需要回滚并重试整个事务。</summary>
     /// <param name = "isolationLevel">请求的隔离级别；只接受 Unspecified 或 Serializable。</param>
     /// <returns>当前配置对应的对象；由调用方按其生命周期约定使用和释放。</returns>

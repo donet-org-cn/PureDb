@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("PureDb.SqliteCompatibility")]
+[assembly: InternalsVisibleTo("PureDb.EntityFrameworkCore")]
+[assembly: InternalsVisibleTo("PureDb.FreeSql")]
+[assembly: InternalsVisibleTo("PureDb.SqlSugar")]
 [assembly: InternalsVisibleTo("PureDb.CompatibilityTests")]
 [assembly: InternalsVisibleTo("PureDb.StorageTests")]
 namespace PureDb;
