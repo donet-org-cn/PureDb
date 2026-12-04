@@ -9,7 +9,7 @@ PureDb 是用于 .NET 应用本地存储的 C# 数据库，提供 SQL、键值�
 
 **正式版 `1.1.0`。** [PureDb](https://www.nuget.org/packages/PureDb/1.1.0) · [SQLite 兼容包](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.1.0) · [ORM 接入](docs/ORM.md) · [更新记录](CHANGELOG.md)
 
-[快速开始](#快速开始) · [常用操作](#常用操作) · [ORM 接入](#可选的-orm-支持) · [功能对比](#与-sqlite-的功能对比) · [性能实测](#与-sqlite-的性能对比) · [构建与验证](#构建与验证)
+[快速开始](#快速开始) · [常用操作](#常用操作) · [ORM 接入](#可选的-orm-支持) · [SQLite 兼容用法](#sqlite-文件交换与原地读写) · [功能对比](#与-sqlite-的功能对比) · [性能实测](#与-sqlite-的性能对比) · [构建与验证](#构建与验证)
 
 ## 选择文件模式
 
@@ -107,7 +107,103 @@ Console.WriteLine(await command.ExecuteScalarAsync());
 
 ### 可选的 ORM 支持
 
-`1.1.0` 提供可独立安装的 EF Core 10、FreeSql 和 SqlSugar 支持包。三个包都直接打开原生 `.dbx` 文件，支持通过 `DatabaseEncryption` 传入加密凭据和通过实体 API 执行常用读写。热主键点查可用 `ReadPrimaryKey` 跳过 SQL。固定 SQL 可用 `PrepareQuery` 解析一次，多次绑定参数。[安装步骤、代码示例及支持范围](docs/ORM.md)
+`1.1.0` 提供可独立安装的 EF Core 10、FreeSql 和 SqlSugar 支持包。下面三个示例各自作为一个 .NET 10 控制台项目的 `Program.cs` 运行。安装对应包后，示例会创建原生 `.dbx` 文件，插入一条记录，再按生成的主键读回。[EF Core](#ef-core) · [FreeSql](#freesql) · [SqlSugar](#sqlsugar)
+
+#### EF Core
+
+使用 `UsePureDb` 配置 `DbContext`，用 `EnsureCreatedAsync` 初始化空库。[PureDb.EntityFrameworkCore](https://www.nuget.org/packages/PureDb.EntityFrameworkCore/1.1.0)
+
+```bash
+dotnet add package PureDb.EntityFrameworkCore --version 1.1.0
+```
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+var options = new DbContextOptionsBuilder<AppDb>()
+    .UsePureDb("Data Source=ef-demo")
+    .Options;
+await using var db = new AppDb(options);
+await db.Database.EnsureCreatedAsync();
+
+var note = new Note { Title = "第一条记录" };
+db.Notes.Add(note);
+await db.SaveChangesAsync();
+Console.WriteLine(await db.Notes.Where(n => n.Id == note.Id).Select(n => n.Title).SingleAsync());
+
+sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<Note> Notes => Set<Note>();
+}
+
+sealed class Note
+{
+    public long Id { get; set; }
+    public string Title { get; set; } = "";
+}
+```
+
+#### FreeSql
+
+通过 `FreeSqlBuilder.UsePureDb` 创建实例。调用 `SyncStructure` 初始化实体表。[PureDb.FreeSql](https://www.nuget.org/packages/PureDb.FreeSql/1.1.0)
+
+```bash
+dotnet add package PureDb.FreeSql --version 1.1.0
+```
+
+```csharp
+using FreeSql;
+using FreeSql.DataAnnotations;
+using PureDb.FreeSql;
+
+using var db = new FreeSqlBuilder()
+    .UsePureDb("Data Source=freesql-demo")
+    .UseGenerateCommandParameterWithLambda(true)
+    .Build();
+db.CodeFirst.SyncStructure<Note>();
+
+long id = await db.Insert(new Note { Title = "第一条记录" }).ExecuteIdentityAsync();
+Console.WriteLine((await db.Select<Note>().Where(n => n.Id == id).ToListAsync()).Single().Title);
+
+sealed class Note
+{
+    [Column(IsPrimary = true, IsIdentity = true)]
+    public long Id { get; set; }
+    public string Title { get; set; } = "";
+}
+```
+
+#### SqlSugar
+
+使用 `PureDbSugarClient` 打开原生库，调用 `InitTables` 初始化实体表。[PureDb.SqlSugar](https://www.nuget.org/packages/PureDb.SqlSugar/1.1.0)
+
+```bash
+dotnet add package PureDb.SqlSugar --version 1.1.0
+```
+
+```csharp
+using PureDb.SqlSugar;
+using SqlSugar;
+
+using var db = new PureDbSugarClient("Data Source=sugar-demo");
+db.CodeFirst.InitTables<Note>();
+
+long id = await db.Insertable(new Note { Title = "第一条记录" }).ExecuteReturnBigIdentityAsync();
+Console.WriteLine((await db.Queryable<Note>().Where(n => n.Id == id).ToListAsync()).Single().Title);
+
+sealed class Note
+{
+    [SugarColumn(IsPrimaryKey = true, IsIdentity = true)]
+    public long Id { get; set; }
+    public string Title { get; set; } = "";
+}
+```
+
+#### 加密和高频查询
+
+把 `DatabaseEncryption` 对象作为第二个参数传给 `UsePureDb(connectionString, encryption)` 或 `new PureDbSugarClient(connectionString, encryption)`，即可创建或打开加密的 `.dbx` 文件。[数据库加密](docs/ENCRYPTION.md)
+
+普通 ORM 查询由各框架生成参数化 SQL。以 EF Core 示例的 `Notes` 表为例，可在已打开的 `PureDbConnection` 上调用 `ReadPrimaryKey("Notes", id, "Title")`，直接按键取列。固定查询可先调用 `PrepareQuery`，随后换参数重复执行。EF Core 可用 `EF.CompileQuery` 复用 LINQ 翻译，FreeSql 可用 `.WithConnection(connection)` 复用已打开的连接。[连接、事务与模型限制](docs/ORM.md)
 
 Windows x64 热主键点查中，直查和预解析 SQL 分别为 0.197 和 0.228 µs/次。EF Core 编译查询从 8.747 降至 2.789 µs/次。FreeSql 复用已打开的连接后从 914.265 降至 23.351 µs/次。[全部路径、分配量和复现命令](docs/ORM.md#本机点查基准)
 
@@ -165,6 +261,28 @@ Console.WriteLine(imported.Query("SELECT name FROM users WHERE id = 1").Rows[0][
 ```
 
 Windows 和 Linux 均支持此兼容入口。Linux 需在专用进程中启用 `LinuxExclusiveProcess`，且同一进程内不能用其他句柄打开该库。直接读取已有文件前，请确认其模式符合兼容清单并关闭其他连接。兼容包支持回滚日志子集，WAL、`WITHOUT ROWID`、FTS 和 SQLCipher 文件超出支持范围。详见 [SQLite 文件兼容指南](docs/SQLITE-COMPATIBILITY.md)。
+
+#### 使用 ADO.NET 打开 SQLite 文件
+
+运行上面的文件交换示例后，可以用同一个兼容包的 `SqliteConnection` 原地读取 `users.sqlite`。连接释放后，SQLite 工具可继续打开该文件。[PureDb.SqliteCompatibility](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.1.0)
+
+```csharp
+using PureDb.SqliteCompatibility;
+
+await using var connection = new SqliteConnection("Data Source=users.sqlite")
+{
+    LinuxExclusiveProcess = OperatingSystem.IsLinux()
+};
+await connection.OpenAsync();
+await using var command = connection.CreateCommand();
+command.CommandText = "SELECT name FROM users WHERE id = @id";
+
+var id = command.CreateParameter();
+id.ParameterName = "id";
+id.Value = 1L;
+command.Parameters.Add(id);
+Console.WriteLine(await command.ExecuteScalarAsync());
+```
 
 ## 与 SQLite 的功能对比
 
