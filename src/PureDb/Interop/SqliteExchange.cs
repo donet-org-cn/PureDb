@@ -76,6 +76,8 @@ public sealed partial class SqlDatabase
     /// <param name="durable">发布独立导出时同步镜像。事务私有镜像由回滚日志和主库的刷盘保护。</param>
     internal static void WriteSqliteSnapshot(ISqlSnapshot snapshot, SqlCatalog catalog, string temp, CancellationToken cancellationToken, uint changeCounter, uint schemaCookie, uint userVersion, uint applicationId, int pageSize, Encoding? textEncoding, bool durable)
     {
+        if (catalog.Tables.Any(t => t.HasCompositePrimary))
+            throw new NotSupportedException("Composite primary keys require native .dbx storage. Use an INTEGER PRIMARY KEY and UNIQUE for SQLite exchange.");
         using var writer = new SqliteFileWriter(temp, pageSize, textEncoding);
         var schema = new List<object?[]>();
         var names = catalog.Tables.Select(t => t.Name).Concat(catalog.Tables.SelectMany(t => t.Indexes.Select(i => i.Name))).ToHashSet(StringComparer.OrdinalIgnoreCase);

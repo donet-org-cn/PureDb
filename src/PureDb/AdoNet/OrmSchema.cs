@@ -26,27 +26,31 @@ internal static class OrmSchema
     internal static string? CreateTable(SqlCatalog catalog, string tableName, IReadOnlyList<OrmColumn> columns, IReadOnlyList<OrmIndex> indexes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
-        if (columns.Count(c => c.PrimaryKey) != 1 || columns.Any(c => c.Identity && !c.PrimaryKey))
-            throw new NotSupportedException($"PureDb requires one INTEGER PRIMARY KEY in {tableName}; only that column can generate an identity.");
+        var primary = columns.Where(c => c.PrimaryKey).Select(c => c.Name).ToArray();
+        if (primary.Length == 0 || columns.Any(c => c.Identity && (!c.PrimaryKey || primary.Length != 1)))
+            throw new NotSupportedException($"PureDb requires a primary key in {tableName}. Only a single integer primary key can generate an identity.");
         if (columns.Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != columns.Count)
             throw new NotSupportedException($"The mapped columns of {tableName} must have distinct names.");
 
         var types = columns.Select(c => StoreType(c.ClrType)).ToArray();
-        if (columns.Select((column, i) => column.PrimaryKey && types[i] != "INTEGER").Any(b => b))
+        if (primary.Length == 1 && columns.Select((column, i) => column.PrimaryKey && types[i] != "INTEGER").Any(b => b))
             throw new NotSupportedException($"The primary key of {tableName} must be an integer.");
         var existing = catalog.Tables.FirstOrDefault(t => t.Name.Equals(tableName, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
-            if (existing.Columns.Count != columns.Count || columns.Select((column, i) =>
-                existing.Columns.Any(c => c.Name.Equals(column.Name, StringComparison.OrdinalIgnoreCase) && c.Type == types[i] &&
-                    c.Primary == column.PrimaryKey && (c.NotNull || c.Primary) == (!column.Nullable || column.PrimaryKey))).Any(matches => !matches) ||
+            if (!existing.PrimaryColumns().Select(i => existing.Columns[i].Name).SequenceEqual(primary, StringComparer.OrdinalIgnoreCase) ||
+                existing.Columns.Count(c => !c.Hidden) != columns.Count || columns.Select((column, i) =>
+                existing.Columns.Any(c => !c.Hidden && c.Name.Equals(column.Name, StringComparison.OrdinalIgnoreCase) && c.Type == types[i] &&
+                    (c.NotNull || c.Primary) == (!column.Nullable || column.PrimaryKey))).Any(matches => !matches) ||
                 indexes.Any(index => !existing.Indexes.Any(current => MatchesIndex(current, index))))
                 throw new NotSupportedException($"The mapped model of {tableName} differs from the existing table. Migrate it explicitly.");
             return null;
         }
 
         var definitions = columns.Select((c, i) =>
-            Quote(c.Name) + " " + types[i] + (c.PrimaryKey ? " PRIMARY KEY" : c.Nullable ? "" : " NOT NULL"));
+            Quote(c.Name) + " " + types[i] + (c.PrimaryKey && primary.Length == 1 ? " PRIMARY KEY" : c.Nullable && !c.PrimaryKey ? "" : " NOT NULL"));
+        if (primary.Length > 1)
+            definitions = definitions.Append("PRIMARY KEY (" + string.Join(", ", primary.Select(Quote)) + ")");
         string table = Quote(tableName);
         var create = "CREATE TABLE " + table + " (" + string.Join(", ", definitions) + ");";
         var indexStatements = indexes.Select(i => "CREATE " + (i.Unique ? "UNIQUE " : "") + "INDEX " + Quote(i.Name) + " ON " + table +

@@ -48,7 +48,7 @@ internal sealed record SqlRangePlan(bool Supported, int Column, string Op, Expr?
             return No();
         var binding = new SqlBinding();
         binding.Add(table, select.From.Alias);
-        if (select.Where is null && (select.Limit is null || select.Order.Count != 1 || select.Order[0].Expr.Op != "column"))
+        if (select.Where is null && (select.Limit is null || select.Order.Count != 1 || select.Order[0].Expr.Op != "column" || table.HasCompositePrimary))
             return No();
         var where = select.Where ?? new Expr(">=", Items: [new("column", table.Columns[table.Primary].Name), Expr.Literal(0L)]);
         Expr col;
@@ -86,6 +86,8 @@ internal sealed record SqlRangePlan(bool Supported, int Column, string Op, Expr?
                     return No();
                 for (int i = 0; i < table.Columns.Count; i++)
                 {
+                    if (table.Columns[i].Hidden)
+                        continue;
                     cols.Add(i);
                     names.Add(table.Columns[i].Name);
                 }

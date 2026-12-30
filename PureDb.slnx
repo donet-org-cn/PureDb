@@ -32,6 +32,7 @@
     <Project Path="tests/PureDb.OrmTests/PureDb.OrmTests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/PureDb.Cli/PureDb.Cli.csproj" />
     <Project Path="tools/PureDb.SourceCheck/PureDb.SourceCheck.csproj" />
   </Folder>
 </Solution>

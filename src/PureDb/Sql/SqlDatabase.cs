@@ -12,14 +12,14 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
     private readonly int _initialGeneration;
     private readonly object _closeGate = new();
     private Task? _closeTask;
-    private readonly ConcurrentDictionary<(Select Query, (int TableId, int Indexes) Context), SqlRangePlan> _rangePlans = new(SqlPlanComparer<Select, (int, int)>.Instance);
-    private readonly ConcurrentDictionary<(Select Query, int TableId), SqlPrimaryPlan> _primaryPlans = new(SqlPlanComparer<Select, int>.Instance);
-    private readonly ConcurrentDictionary<(Select Query, int TableId), SqlScalarPlan> _scalarPlans = new(SqlPlanComparer<Select, int>.Instance);
-    private readonly Lazy<ConcurrentDictionary<(Select Query, (int Left, int Right) Context), SqlJoinPlan>> _joinPlans = new(static () => new(SqlPlanComparer<Select, (int, int)>.Instance));
-    private readonly Lazy<ConcurrentDictionary<(SqlStatement Statement, int Table), SqlDmlPlan>> _dmlPlans = new(static () => new(SqlPlanComparer<SqlStatement, int>.Instance));
+    private readonly ConcurrentDictionary<(Select Query, SqlTable Table), SqlRangePlan> _rangePlans = new(SqlPlanComparer<Select, SqlTable>.Instance);
+    private readonly ConcurrentDictionary<(Select Query, SqlTable Table), SqlPrimaryPlan> _primaryPlans = new(SqlPlanComparer<Select, SqlTable>.Instance);
+    private readonly ConcurrentDictionary<(Select Query, SqlTable Table), SqlScalarPlan> _scalarPlans = new(SqlPlanComparer<Select, SqlTable>.Instance);
+    private readonly Lazy<ConcurrentDictionary<(Select Query, (SqlTable Left, SqlTable Right) Context), SqlJoinPlan>> _joinPlans = new(static () => new(SqlPlanComparer<Select, (SqlTable, SqlTable)>.Instance));
+    private readonly Lazy<ConcurrentDictionary<(SqlStatement Statement, SqlTable Table), SqlDmlPlan>> _dmlPlans = new(static () => new(SqlPlanComparer<SqlStatement, SqlTable>.Instance));
     private readonly Lazy<ConcurrentDictionary<(Select Query, SqlTable Table), SqlExpressionRangePlan>> _expressionPlans = new(static () => new(SqlPlanComparer<Select, SqlTable>.Instance));
     private readonly ConcurrentDictionary<string, List<SqlStatement>> _plans = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<(Insert Statement, int Table), int[]> _insertColumns = new(SqlPlanComparer<Insert, int>.Instance);
+    private readonly ConcurrentDictionary<(Insert Statement, SqlTable Table), int[]> _insertColumns = new(SqlPlanComparer<Insert, SqlTable>.Instance);
     private readonly object _cacheGate = new();
     private readonly Dictionary<int, (long Version, long SchemaVersion, SqlTableData Data)> _tables = [];
     private long _cachedBytes, _catalogVersion = -1;
@@ -216,6 +216,8 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
                 var bytes = snapshot is Database.Snapshot native ? native.CatalogMemory() : snapshot.ValueMemory(-1);
                 if (bytes.IsEmpty && snapshot.Count != 0)
                     throw new SqlException("This is a key/value database, not a SQL database; use a dedicated SQL file");
+                if (_catalog is not null)
+                    InvalidateStructurePlans();
                 _catalog = bytes.IsEmpty ? new() : snapshot.HasPersistentIndexes ? SqlAst.LoadCached(bytes.Span) : SqlAst.Load(bytes.Span);
                 _catalogVersion = snapshot.KeyVersion(-1);
             }
@@ -277,19 +279,19 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
     /// <param name = "select">当前已解析的 SELECT 查询结构。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal SqlRangePlan RangePlan(Select select, SqlTable table) => _rangePlans.GetOrAdd((select, (table.Id, table.Indexes.Count)), static (key, schema) => SqlRangePlan.Build(key.Query, schema), table);
+    internal SqlRangePlan RangePlan(Select select, SqlTable table) => _rangePlans.GetOrAdd((select, table), static (key, schema) => SqlRangePlan.Build(key.Query, schema), table);
     /// <summary>取得主键投影查询的结构计划。</summary>
     /// <param name = "select">当前已解析的 SELECT 查询结构。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal SqlPrimaryPlan PrimaryPlan(Select select, SqlTable table) => _primaryPlans.GetOrAdd((select, table.Id), static (key, schema) => SqlPrimaryPlan.Build(key.Query, schema), table);
+    internal SqlPrimaryPlan PrimaryPlan(Select select, SqlTable table) => _primaryPlans.GetOrAdd((select, table), static (key, schema) => SqlPrimaryPlan.Build(key.Query, schema), table);
     /// <summary>解析并缓存插入列序号，拒绝重复列。</summary>
     /// <param name = "insert">已解析的 VALUES 插入语句。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal int[] InsertColumns(Insert insert, SqlTable table) => _insertColumns.GetOrAdd((insert, table.Id), _ =>
+    internal int[] InsertColumns(Insert insert, SqlTable table) => _insertColumns.GetOrAdd((insert, table), _ =>
     {
-        int[] columns = insert.Columns?.Select(table.Column).ToArray() ?? Enumerable.Range(0, table.Columns.Count).ToArray();
+        int[] columns = insert.Columns?.Select(table.Column).ToArray() ?? Enumerable.Range(0, table.Columns.Count).Where(i => !table.Columns[i].Hidden).ToArray();
         if (columns.Distinct().Count() != columns.Length)
             throw new SqlException("Duplicate insert column");
         return columns;
@@ -298,18 +300,18 @@ public sealed partial class SqlDatabase : IDisposable, IAsyncDisposable
     /// <param name = "select">当前已解析的 SELECT 查询结构。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal SqlScalarPlan ScalarPlan(Select select, SqlTable table) => _scalarPlans.GetOrAdd((select, table.Id), static (key, schema) => SqlScalarPlan.Build(key.Query, schema), table);
+    internal SqlScalarPlan ScalarPlan(Select select, SqlTable table) => _scalarPlans.GetOrAdd((select, table), static (key, schema) => SqlScalarPlan.Build(key.Query, schema), table);
     /// <summary>取得主键驱动两表连接的结构计划。</summary>
     /// <param name = "select">当前已解析的 SELECT 查询结构。</param>
     /// <param name = "left">当前操作的不可变表模式。</param>
     /// <param name = "right">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal SqlJoinPlan JoinPlan(Select select, SqlTable left, SqlTable right) => _joinPlans.Value.GetOrAdd((select, (left.Id, right.Id)), static (key, schemas) => SqlJoinPlan.Build(key.Query, schemas.Left, schemas.Right), (Left: left, Right: right));
+    internal SqlJoinPlan JoinPlan(Select select, SqlTable left, SqlTable right) => _joinPlans.Value.GetOrAdd((select, (left, right)), static (key, schemas) => SqlJoinPlan.Build(key.Query, schemas.Left, schemas.Right), (Left: left, Right: right));
     /// <summary>取得主键更新或删除的结构计划。</summary>
     /// <param name = "statement">本次待编译或执行的已解析语句。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
     /// <returns>本次绑定、解析或查询得到的结果对象；生命周期见方法说明。</returns>
-    internal SqlDmlPlan DmlPlan(SqlStatement statement, SqlTable table) => _dmlPlans.Value.GetOrAdd((statement, table.Id), static (key, schema) => SqlDmlPlan.Build(key.Statement, schema), table);
+    internal SqlDmlPlan DmlPlan(SqlStatement statement, SqlTable table) => _dmlPlans.Value.GetOrAdd((statement, table), static (key, schema) => SqlDmlPlan.Build(key.Statement, schema), table);
     /// <summary>取得 JSON 表达式索引范围查询计划。</summary>
     /// <param name = "select">当前已解析的 SELECT 查询结构。</param>
     /// <param name = "table">当前操作的不可变表模式。</param>
@@ -679,6 +681,29 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
         return ((long)table.Id << 40) | id;
     }
 
+    /// <summary>在原生主索引尾部查找最大可见键，合并事务中尚未提交的增删。</summary>
+    /// <param name="table">需要自动分配整数键的表。</param>
+    /// <returns>最大可见整数键，空表返回零。</returns>
+    private long MaximumId(SqlTable table)
+    {
+        int primary = table.Primary;
+        if (snapshot is not Database.Snapshot)
+            return Data(table).Rows.Select(r => (long)r[primary]!).DefaultIfEmpty(0).Max();
+        long first = StorageId(table, 0), last = first + (1L << 40) - 1, max = first;
+        if (_mutations is not null)
+            foreach (var change in _mutations.Values)
+                if (!change.IsDelete && change.Id > max && change.Id <= last)
+                    max = change.Id;
+        foreach (var entry in snapshot.TableEntriesRange(table.Id, max, last, true))
+        {
+            if (_mutations is not null && _mutations.TryGetValue(entry.Id, out var mutation) && mutation.IsDelete)
+                continue;
+            max = entry.Id;
+            break;
+        }
+        return max - first;
+    }
+
     /// <summary>优先从会话暂存变更读取记录，再读取已提交快照。</summary>
     /// <param name = "id">原生记录 ID 或受支持的整数主键。</param>
     /// <returns>计算或查找得到的结果；未找到或 SQL NULL 情况按方法说明返回 null。</returns>
@@ -914,7 +939,15 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
     {
         switch (statement)
         {
+            case AddColumn addition:
+                AppendColumn(addition);
+                return 0;
+            case RenameTableObject rename:
+                RenameObject(rename);
+                return 0;
             case CreateTable c:
+                if (c.Columns.Any(column => column.Primary && column.Hidden) && snapshot is not Database.Snapshot)
+                    throw new NotSupportedException("Composite primary keys require native .dbx storage. Use an INTEGER PRIMARY KEY and UNIQUE.");
                 if (Catalog.Views.Any(v => v.Name.Equals(c.Name, StringComparison.OrdinalIgnoreCase)))
                     throw new SqlException("Schema object already exists");
                 if (Catalog.Tables.Any(t => t.Name.Equals(c.Name, StringComparison.OrdinalIgnoreCase)))
@@ -1032,6 +1065,8 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
                 }
                 else
                 {
+                    if (Catalog.Tables.Any(t => t.HasCompositePrimary && t.Indexes[0].Name.Equals(d.Name, StringComparison.OrdinalIgnoreCase)))
+                        throw new SqlException("Cannot drop the primary key index");
                     if (!Catalog.Tables.Any(t => t.Indexes.Any(i => i.Name.Equals(d.Name, StringComparison.OrdinalIgnoreCase))) && !d.IfExists)
                         throw new SqlException("Unknown index");
                     ChangeCatalog(c =>
@@ -1080,7 +1115,7 @@ internal sealed partial class SqlSession(SqlDatabase owner, ISqlSnapshot snapsho
                     {
                         _automaticIds ??= [];
                         if (!_automaticIds.TryGetValue(target.Id, out long cachedMaximum))
-                            cachedMaximum = Data(target).Rows.Select(r => (long)r[target.Primary]!).DefaultIfEmpty(0).Max();
+                            cachedMaximum = MaximumId(target);
                         row[target.Primary] = cachedMaximum + 1;
                         _automaticIds[target.Id] = cachedMaximum + 1;
                     }

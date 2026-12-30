@@ -8,7 +8,7 @@ internal sealed partial class SqlSession
     /// <returns>父表中的目标列位置。</returns>
     private static int[] ParentColumns(SqlForeignKey foreign, SqlTable parent)
     {
-        int[] columns = foreign.ParentColumns is null ? [parent.Primary] : foreign.ParentColumns.Select(parent.Column).ToArray();
+        int[] columns = foreign.ParentColumns is null ? parent.PrimaryColumns() : foreign.ParentColumns.Select(parent.Column).ToArray();
         if (columns.Length != foreign.Columns.Length)
             throw new SqlException("Foreign-key column count mismatch");
         bool unique = columns.Length == 1 && (columns[0] == parent.Primary || parent.Columns[columns[0]].Unique || parent.Indexes.Any(i => i.Unique && i.Expression is null && parent.Column(i.Column) == columns[0]));

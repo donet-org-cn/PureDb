@@ -1,12 +1,12 @@
 ﻿# SQL 语句支持清单
 
-本文以 `1.0.0` 的语法为基线，并标注 `1.1.0` 的新增语法。✅ 表示已实现，⚠️ 表示有限制，❌ 表示尚未实现。历史固定语料见 [兼容性测试报告](COMPATIBILITY-REPORT.md)。
+本文以 `1.0.0` 的语法为基线，并标注 `1.1.0` 和 `1.2.0` 的新增语法。✅ 表示已实现，⚠️ 表示有限制，❌ 表示尚未实现。历史固定语料见 [兼容性测试报告](COMPATIBILITY-REPORT.md)。
 
 ## 一眼查看
 
 | 语句或能力 | PureDb 原版文件 | 关键边界 |
 | --- | --- | --- |
-| CREATE TABLE / DROP TABLE | ✅ | 每表必须有一个 INTEGER PRIMARY KEY |
+| CREATE TABLE / DROP TABLE | ✅ | 单列整数主键，1.2.0 原生库还可声明复合主键 |
 | NOT NULL / UNIQUE / DEFAULT / CHECK | ⚠️ | 复合 UNIQUE、常量 DEFAULT、列级及表级 CHECK |
 | CREATE INDEX / CREATE UNIQUE INDEX / DROP INDEX | ✅ | 单列、复合列、受支持的 JSON 路径表达式；支持 ASC / DESC |
 | FOREIGN KEY / REFERENCES | ⚠️ | 主键或完整唯一键、五种引用动作、立即及延迟检查 |
@@ -29,7 +29,8 @@
 | SAVEPOINT / ROLLBACK TO / RELEASE | ✅ | 支持嵌套、同名保存点、DDL 回滚及 ADO.NET 保存点 |
 | C# 用户函数 | ⚠️ | 连接级标量函数；不支持自定义聚合、窗口及表值回调 |
 | INSERT / UPDATE / DELETE RETURNING | ⚠️ | `1.1.0` 原生 ADO.NET 支持普通表返回列、字面量或参数 |
-| ALTER TABLE / INSERT OR ... | ❌ | 尚未实现 |
+| ALTER TABLE | ⚠️ | 1.2.0 原生库支持 ADD COLUMN、有限的 RENAME COLUMN 和 RENAME TO |
+| INSERT OR ... | ❌ | 尚未实现 |
 | PRAGMA / ATTACH / VACUUM / FTS / RTree | ❌ | SQL 入口尚未实现；维护操作使用对应 C# API |
 
 **文件格式范围：**上表主要针对 `new SqlDatabase(...)` 使用的 PureDb 原版文件。可选的 `PureDb.SqliteCompatibility` 使用相同查询执行器；preview.3 已接入复合索引、外键、常量默认值、CHECK、视图和行触发器的 SQLite 文件读写及导入导出。支持 512–65536 字节的八种页大小，以及 UTF-8 / UTF-16LE / UTF-16BE。仍不支持 SQLite WAL 和任意模式；详见 [SQLite 文件兼容](SQLITE-COMPATIBILITY.md)。
@@ -56,15 +57,38 @@ DROP INDEX IF EXISTS employees_age;
 ```
 
 - 类型为 `INTEGER`、`REAL`、`TEXT`、`BLOB`、`JSON`、`JSONB`。使用严格类型校验；INTEGER 接受可无损表示的整数形 REAL，范围仍为有符号 64 位。没有实现 SQLite 全部类型亲和性、任意类型名、STRICT 表语法。
-- 主键可在列内或表级声明，但必须且只能是单列 INTEGER，值范围 `[0, 2^40)`。省略或传入 NULL 时，从当前最大值加一分配，空表从 1 开始；不提供 AUTOINCREMENT 的永不复用保证。复合主键、隐式 rowid 表、WITHOUT ROWID 均不支持。
+- 单列主键可在列内或表级声明，类型为 INTEGER，值范围 `[0, 2^40)`。省略或传入 NULL 时，从当前最大值加一分配，空表从 1 开始；不提供 AUTOINCREMENT 的永不复用保证。隐式 rowid 表、WITHOUT ROWID 均不支持。
 - 支持列级及表级 UNIQUE，复合唯一键中任一分量为 NULL 时不产生唯一冲突。支持带名称的 `CONSTRAINT` 语法，名称不作为独立可操作对象。
 - DEFAULT 支持数字、文本、BLOB 字面量、NULL 及受支持的常量表达式；不支持业务函数、列引用或子查询默认值。BLOB 默认值在模式重开后保留其类型。没有 DEFAULT 的省略列为 NULL，再执行非空校验。
 - CHECK 支持列内、表级及带名称的约束，插入与更新统一执行；数值结果为 0 时失败，非零或 NULL 通过。rc.1 的谓词与算术按 SQLite 数值前缀规则解释文本和 BLOB，例如 `'1tail'` 为真，`'bad'` 为假。表达式不支持参数、子查询、聚合或窗口。可调用已注册的 C# 标量函数；函数不持久化，重开后须重新注册，替换注册后后续语句重新绑定。语句、显式事务和保存点均保留约束与原子撤销。
 - 索引项支持列和受支持的 `JSON_EXTRACT` 路径表达式，可组合 ASC / DESC。支持左前缀等值、下一项范围、匹配排序和反向扫描；不支持任意函数索引、部分索引 WHERE、COLLATE 或 INCLUDE。
 - 复合索引**定义持久化**，排序键与行引用按数据版本在内存中惰性构建、二分定位并复用。第一次访问可能扫描并排序整表；增删改后需要重建。它还不是分页持久化的增量复合 B-tree，不应把热缓存查询表现外推到首次查询或超内存场景。
-- 支持 `IF NOT EXISTS` / `IF EXISTS` 的对应建删语句。不支持 `CREATE TABLE AS SELECT`、TEMP 表、生成列、ALTER TABLE。
+- 支持 `IF NOT EXISTS` / `IF EXISTS` 的对应建删语句。不支持 `CREATE TABLE AS SELECT`、TEMP 表、生成列、DROP COLUMN。
 
-外键支持列级 REFERENCES 和表级多列 FOREIGN KEY，引用父表 INTEGER PRIMARY KEY 或完整 UNIQUE 键。采用 MATCH SIMPLE：子键含 NULL 即不要求父键存在。支持 `NO ACTION`、`RESTRICT`、`CASCADE`、`SET NULL`、`SET DEFAULT`，同时适用于 ON DELETE 和 ON UPDATE。SET DEFAULT 的结果仍须满足外键。
+### 原生复合主键与表结构迁移
+
+```sql
+CREATE TABLE user_roles(user_id INTEGER, role_id INTEGER, PRIMARY KEY(user_id, role_id));
+INSERT INTO user_roles VALUES(1,1),(1,2),(2,1);
+INSERT INTO user_roles VALUES(1,1) ON CONFLICT(user_id,role_id) DO NOTHING;
+SELECT * FROM user_roles WHERE user_id=1 AND role_id=2;
+
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+INSERT INTO users VALUES(1,'Ada');
+BEGIN;
+ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE users RENAME COLUMN name TO display_name;
+ALTER TABLE users RENAME TO accounts;
+COMMIT;
+```
+
+- 从 1.2.0 起，原生表能以一组非空列作为主键。完整键可以用于 UPSERT 和多列外键。省略父键列名时按父表的主键声明顺序匹配。内部整数键不会出现在星号投影、无列名 INSERT 或 ADO.NET 列清单中。`GetSchema("Columns")` 的 `PRIMARY_KEY_ORDINAL` 从 1 起算，非主键列为 0。单整数 `ReadPrimaryKey` 拒绝这种表，请使用参数化 SQL。
+- 所有打开复合主键库的客户端都应升级到 1.2.0 或以上。原生备份保留复合主键。SQLite 兼容文件与 SQLite 导出暂不支持该结构，需跨格式交换时可用单列整数主键加 `UNIQUE(user_id,role_id)`。
+- ADD COLUMN 可添加可空列或使用字面量默认值。有数据时，新增 NOT NULL 列必须有非空且类型匹配的默认值。禁止同时新增主键、唯一约束、CHECK、外键或计算默认值。现有索引和外键随表保留。
+- 加列在内存中展开整表，把旧行删除记录、新行和目录写入一次日志事务。预留整表解码和编码空间以及新事务的磁盘空间，受 `MaxTransactionBytes` 限制，默认 64 MiB。超限提交会失败。原表空间可在提交后压缩回收。升级前先做原生备份。
+- 重命名只修改目录和相应的普通列索引。目标表涉及外键、CHECK、表达式或复合索引时拒绝重命名。目录存在视图或触发器时，当前版本保守地拒绝以上 ALTER 操作。可显式 ROLLBACK，未提交时终止进程保留旧模式。
+
+外键支持列级 REFERENCES 和表级多列 FOREIGN KEY，引用父表主键或完整 UNIQUE 键。采用 MATCH SIMPLE：子键含 NULL 即不要求父键存在。支持 `NO ACTION`、`RESTRICT`、`CASCADE`、`SET NULL`、`SET DEFAULT`，同时适用于 ON DELETE 和 ON UPDATE。SET DEFAULT 的结果仍须满足外键。
 
 ```sql
 CREATE TABLE details(
@@ -257,7 +281,7 @@ var result = db.Query("SELECT * FROM Awards WHERE RELIGIBLE(User)");
 
 | 分类 | 不支持的语句或能力 |
 | --- | --- |
-| 表结构 | ALTER TABLE、生成列、TEMP、WITHOUT ROWID、AUTOINCREMENT、复合主键、CREATE TABLE AS SELECT |
+| 表结构 | DROP COLUMN、生成列、TEMP、WITHOUT ROWID、AUTOINCREMENT、CREATE TABLE AS SELECT |
 | 写入扩展 | 多分支 UPSERT、无目标 DO UPDATE、INSERT OR ...、REPLACE、UPDATE FROM、UPDATE / DELETE ORDER BY LIMIT |
 | 表达式及查询 | COLLATE、自定义排序规则、USING / NATURAL JOIN、普通 LATERAL、独立 VALUES、聚合 DISTINCT / FILTER |
 | 内置函数 | SQLite 完整的数学、字符串、日期、JSON 聚合及格式诊断函数集合 |

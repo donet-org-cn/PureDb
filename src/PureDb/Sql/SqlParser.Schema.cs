@@ -2,6 +2,76 @@ namespace PureDb;
 /// <remarks>本部分解析外键、视图和行级触发器，并保留可重开执行的 SQL 文本。</remarks>
 internal sealed partial class SqlParser
 {
+    /// <summary>读取列类型，统一处理原生别名与兼容文件的类型限制。</summary>
+    /// <returns>规范化的存储类型。</returns>
+    private string ReadColumnType()
+    {
+        string type = Name().ToUpperInvariant();
+        if (_sqliteFile && type is not ("INTEGER" or "REAL" or "TEXT" or "BLOB" or "JSON"))
+            throw new NotSupportedException("SQLite compatibility requires exact INTEGER/REAL/TEXT/BLOB/JSON declarations; native JSONB is not yet supported.");
+        return type switch
+        {
+            "INT" or "BIGINT" or "BOOLEAN" => "INTEGER",
+            "VARCHAR" or "STRING" => "TEXT",
+            "DOUBLE" or "FLOAT" => "REAL",
+            "INTEGER" or "REAL" or "TEXT" or "BLOB" or "JSON" or "JSONB" => type,
+            _ => throw Error($"Unsupported type {type}")
+        };
+    }
+
+    /// <summary>读取 DEFAULT 后的字面量或括号表达式。</summary>
+    /// <returns>列的默认表达式。</returns>
+    private Expr ReadDefault()
+    {
+        if (!Eat("("))
+            return Expression(7);
+        var value = Expression();
+        Need(")");
+        return value;
+    }
+
+    /// <summary>解析原生表的加列和重命名操作，拒绝未实现的约束。</summary>
+    /// <returns>待验证的模式变更。</returns>
+    private SqlStatement ReadAlterTable()
+    {
+        Need("TABLE");
+        string table = Name();
+        if (Eat("RENAME"))
+        {
+            if (Eat("TO"))
+                return new RenameTableObject(table, null, Name());
+            Eat("COLUMN");
+            string old = Name();
+            Need("TO");
+            return new RenameTableObject(table, old, Name());
+        }
+        Need("ADD");
+        Eat("COLUMN");
+        string name = Name(), type = ReadColumnType();
+        bool? required = null;
+        Expr? value = null;
+        while (true)
+        {
+            if (required is null && (Is("NOT") || Is("NULL")))
+            {
+                required = Eat("NOT");
+                Need("NULL");
+            }
+            else if (value is null && Eat("DEFAULT"))
+            {
+                value = ReadDefault();
+                if (value.Op != "literal" && value is not { Op: "negate", Args: [{ Op: "literal", Value: long or double }] })
+                    throw Error("ADD COLUMN requires a constant literal default");
+            }
+            else
+                break;
+        }
+        return new AddColumn(table, new(name, type, NotNull: required == true)
+        {
+            Default = value
+        });
+    }
+
     /// <summary>解析括号包围的标识符列表。</summary>
     /// <returns>按声明顺序排列的名称。</returns>
     private string[] ReadNames()

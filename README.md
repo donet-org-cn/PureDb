@@ -7,7 +7,7 @@
 
 PureDb 是用于 .NET 应用本地存储的 C# 数据库，提供 SQL、键值读写、JSON、事务、ADO.NET 及文件加密。数据库在应用进程内运行，核心与 SQLite 文件兼容包均以 .NET 10 为目标，运行时无需原生 SQLite 库。
 
-**正式版 `1.1.0`。** [PureDb](https://www.nuget.org/packages/PureDb/1.1.0) · [SQLite 兼容包](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.1.0) · [ORM 接入](docs/ORM.md) · [更新记录](CHANGELOG.md)
+**正式版 `1.2.0`。** [PureDb](https://www.nuget.org/packages/PureDb/1.2.0) · [SQLite 兼容包](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.2.0) · [ORM 接入](docs/ORM.md) · [更新记录](CHANGELOG.md)
 
 [快速开始](#快速开始) · [常用操作](#常用操作) · [ORM 接入](#可选的-orm-支持) · [SQLite 兼容用法](#sqlite-文件交换与原地读写) · [功能对比](#与-sqlite-的功能对比) · [性能实测](#与-sqlite-的性能对比) · [构建与验证](#构建与验证)
 
@@ -28,7 +28,7 @@ PureDb 是用于 .NET 应用本地存储的 C# 数据库，提供 SQL、键值�
 ```bash
 dotnet new console -n PureDbDemo -f net10.0
 cd PureDbDemo
-dotnet add package PureDb --version 1.1.0
+dotnet add package PureDb --version 1.2.0
 ```
 
 把下面的代码保存为 `Program.cs`，运行 `dotnet run`。它会创建 `app.dbx`，写入一条记录，再按主键读出 JSON 字段。重复运行会更新同一行。
@@ -62,9 +62,15 @@ foreach (var row in result.Rows)
     Console.WriteLine($"{row[0]} 的年龄是 {row[1]}");
 ```
 
-每个 SQL 表需要一个 `INTEGER PRIMARY KEY`，取值为 0 至 2⁴⁰ − 1。用 SQL 参数传值，需要为多条语句分别绑定参数并一起提交时，调用 `ExecuteTransactionAsync`。更多 JOIN、事务和 C# 标量函数示例见 [SQL 支持清单](docs/SQL-SUPPORT.md)与[用户函数](docs/USER-FUNCTIONS.md)。
+单列 `INTEGER PRIMARY KEY` 的取值为 0 至 2⁴⁰ − 1。原生库也支持表级复合主键，各键列必须非空。用 SQL 参数传值，需要为多条语句分别绑定参数并一起提交时，调用 `ExecuteTransactionAsync`。更多 JOIN、事务和 C# 标量函数示例见 [SQL 支持清单](docs/SQL-SUPPORT.md)与[用户函数](docs/USER-FUNCTIONS.md)。
 
 ## 常用操作
+
+### 1.2.0 新增能力
+
+- 原生库可用 `ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1` 给已有记录和后续插入提供默认值。加列重写整表，受单笔事务大小限制。支持表级 `PRIMARY KEY(user_id, role_id)`，各分量非空。使用前升级所有客户端。[迁移与复合主键](docs/SQL-SUPPORT.md#原生复合主键与表结构迁移)
+- 多个连接写同一个文件时，可在同一进程中共用一个 `PureDbWriterQueue`，排队后才开始事务。队列外写入仍可能引发版本冲突。[共享写入队列](docs/ADO.NET.md#共享写入队列)
+- 从 [GitHub Release](https://github.com/donet-org-cn/PureDb/releases/tag/v1.2.0) 下载独立命令行工具。运行 `puredb tables app.dbx` 或 `puredb query app.dbx "SELECT * FROM users" --limit 10 --format json`，仅限已关闭的、未加密的原生库。[CLI 使用指南](docs/CLI.md)
 
 ### 键值读写
 
@@ -114,6 +120,7 @@ Console.WriteLine(await command.ExecuteScalarAsync());
 使用 `UsePureDb` 配置 `DbContext`，用 `EnsureCreatedAsync` 初始化空库。[PureDb.EntityFrameworkCore](https://www.nuget.org/packages/PureDb.EntityFrameworkCore/1.1.0)
 
 ```bash
+dotnet add package PureDb --version 1.2.0
 dotnet add package PureDb.EntityFrameworkCore --version 1.1.0
 ```
 
@@ -148,6 +155,7 @@ sealed class Note
 通过 `FreeSqlBuilder.UsePureDb` 创建实例。调用 `SyncStructure` 初始化实体表。[PureDb.FreeSql](https://www.nuget.org/packages/PureDb.FreeSql/1.1.0)
 
 ```bash
+dotnet add package PureDb --version 1.2.0
 dotnet add package PureDb.FreeSql --version 1.1.0
 ```
 
@@ -178,6 +186,7 @@ sealed class Note
 使用 `PureDbSugarClient` 打开原生库，调用 `InitTables` 初始化实体表。[PureDb.SqlSugar](https://www.nuget.org/packages/PureDb.SqlSugar/1.1.0)
 
 ```bash
+dotnet add package PureDb --version 1.2.0
 dotnet add package PureDb.SqlSugar --version 1.1.0
 ```
 
@@ -234,7 +243,7 @@ db.Backup($"private-backup-{Guid.NewGuid():N}.dbx");
 核心包可以导入和导出 SQLite 文件。只有调用下面的兼容入口原地访问文件时，才需要另装兼容包。
 
 ```bash
-dotnet add package PureDb.SqliteCompatibility --version 1.1.0
+dotnet add package PureDb.SqliteCompatibility --version 1.2.0
 ```
 
 以下示例用快速开始创建的 `app.dbx` 导出 `users.sqlite`，用兼容包原地更新一行，再导入成 `imported.dbx`。两个目标都须为新文件。
@@ -264,7 +273,7 @@ Windows 和 Linux 均支持此兼容入口。Linux 需在专用进程中启用 `
 
 #### 使用 ADO.NET 打开 SQLite 文件
 
-运行上面的文件交换示例后，可以用同一个兼容包的 `SqliteConnection` 原地读取 `users.sqlite`。连接释放后，SQLite 工具可继续打开该文件。[PureDb.SqliteCompatibility](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.1.0)
+运行上面的文件交换示例后，可以用同一个兼容包的 `SqliteConnection` 原地读取 `users.sqlite`。连接释放后，SQLite 工具可继续打开该文件。[PureDb.SqliteCompatibility](https://www.nuget.org/packages/PureDb.SqliteCompatibility/1.2.0)
 
 ```csharp
 using PureDb.SqliteCompatibility;
@@ -286,14 +295,14 @@ Console.WriteLine(await command.ExecuteScalarAsync());
 
 ## 与 SQLite 的功能对比
 
-| 能力 | PureDb 1.1.0 | 原版 SQLite |
+| 能力 | PureDb 1.2.0 | 原版 SQLite |
 | --- | --- | --- |
 | 运行方式 | C# 和 .NET 10 实现，核心包随应用部署。验证了 Windows x64、Linux x64 和 Linux ARM64 的 Native AOT。 | C 内核。可在 .NET 中通过 Microsoft.Data.Sqlite 等提供程序使用。 |
 | 文件与 KV | 原生 `.dbx` 使用带索引检查点的事务日志。独立 KV API 支持有符号 64 位 ID、整数二级键与 BLOB。 | SQLite 3 文件使用 B-tree 页面。KV 可用 SQL 表实现。 |
-| 表结构和类型 | 单列整数主键，严格的列类型。支持普通、唯一、复合及受支持的 JSON 路径索引。 | 支持更完整的类型亲和性、STRICT 表、复合主键、表达式索引和部分索引。 |
+| 表结构和类型 | 原生单列整数主键或表级复合主键，严格的列类型。支持普通、唯一、复合及受支持的 JSON 路径索引。 | 支持更完整的类型亲和性、STRICT 表、复合主键、表达式索引和部分索引。 |
 | SQL 查询 | 参数、INNER/LEFT/RIGHT/FULL/CROSS JOIN、子查询、CTE、分组、集合运算和窗口函数，分别有语法边界。 | 支持更完整的 SQL 语法、优化器和函数集。 |
 | 约束与写入 | CHECK、外键、单分支 UPSERT、视图和行触发器。原生 ADO.NET 支持 `RETURNING` 返回列、字面量和参数。 | 支持多分支 UPSERT、`RETURNING`、较完整的触发器和外键配置。 |
-| 额外语法与扩展 | 维护操作使用 C# API。`ALTER TABLE`、`ATTACH`、`PRAGMA`、FTS 和 RTree 超出当前支持范围。 | 支持这些语法，并可通过相应扩展使用 FTS5 和 RTree。 |
+| 额外语法与扩展 | 原生库支持加列和有限的重命名。`DROP COLUMN`、`ATTACH`、`PRAGMA`、FTS 和 RTree 超出当前支持范围。 | 支持这些语法，并可通过相应扩展使用 FTS5 和 RTree。 |
 | JSON | JSON 文本、JSON5 输入、常用路径函数与 `json_each` / `json_tree`。原生 JSONB 采用 PJB1，可通过文本交换。 | 自带 JSON 函数与 SQLite JSONB 格式。 |
 | 事务与多进程 | SQL 和 ADO.NET 支持事务、保存点及乐观 Serializable。原生 Shared 模式支持多进程，写入串行。 | 支持回滚日志和 WAL，WAL 允许读写并行，写事务同样串行。 |
 | 磁盘加密与备份 | 原生 AES-256-GCM、已提交数据的一致备份、加密迁移和密钥轮换。`CompactAsync` 回收过期记录所占空间。 | 标准数据库为明文，加密可由 SEE 或 SQLCipher 等扩展提供。有在线备份 API、`VACUUM` 和 `integrity_check`。 |
@@ -303,6 +312,12 @@ Console.WriteLine(await command.ExecuteScalarAsync());
 [PureDb SQL 支持范围](docs/SQL-SUPPORT.md) · [SQLite SQL 文档](https://www.sqlite.org/lang.html) · [SQLite 扩展](https://www.sqlite.org/docs.html#extensions) · [SQLite JSON](https://www.sqlite.org/json1.html) · [SQLite WAL](https://www.sqlite.org/wal.html) · [SQLite 备份](https://www.sqlite.org/backup.html) · [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/)
 
 ## 与 SQLite 的性能对比
+
+### 1.2.0 主键分页 JOIN
+
+按 [Issue #1](https://github.com/donet-org-cn/PureDb/issues/1) 的场景测量十万行订单，降序读取最近 50 条并关联用户名。Windows x64 上，直接 JOIN 从 **60.7837 ms 降到 0.0377 ms**，同机 SQLite 为 0.0282 ms。现在可以直接写 JOIN，缺失的关联行和右表过滤条件不会提前消耗分页名额。[SQL、分配量和预热对照](docs/JOIN-PERFORMANCE.md)
+
+### 1.0.0 全面测试
 
 比较 **PureDb 1.0.0** 和 **SQLite 3.54.1**。每个平台上，两种引擎在同一台机器轮换运行。全面对照共 41 项，取三轮每操作耗时的中位数，两者耗时之比小于 1.05 计为接近。SQLite 参考组使用 WAL，分别以 FULL 和 NORMAL 对照 PureDb 的 `Full` 和 `Buffered`。热查询在预热后计时。[完整报告和测试条件](docs/STABLE-PERFORMANCE.md)
 

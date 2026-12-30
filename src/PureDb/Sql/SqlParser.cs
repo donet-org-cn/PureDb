@@ -249,6 +249,8 @@ internal sealed partial class SqlParser
             return transaction;
         if (Is("WITH"))
             return ReadWithStatement();
+        if (Eat("ALTER"))
+            return ReadAlterTable();
         if (Eat("CREATE"))
         {
             bool unique = Eat("UNIQUE");
@@ -273,7 +275,7 @@ internal sealed partial class SqlParser
                 var foreignKeys = new List<SqlForeignKey>();
                 var uniques = new List<string[]>();
                 var checks = new List<Expr>();
-                string? primary = null;
+                string[]? primary = null;
                 do
                 {
                     if (Eat("CONSTRAINT"))
@@ -304,25 +306,15 @@ internal sealed partial class SqlParser
                     if (Eat("PRIMARY"))
                     {
                         Need("KEY");
-                        Need("(");
-                        primary = Name();
-                        Need(")");
+                        if (primary is not null)
+                            throw Error("Multiple PRIMARY KEY declarations");
+                        primary = ReadNames();
                         continue;
                     }
 
-                    string column = Name(), type = Name().ToUpperInvariant();
+                    string column = Name(), type = ReadColumnType();
                     bool pk = false, required = false, uq = false;
                     Expr? defaultValue = null;
-                    if (_sqliteFile && type is not ("INTEGER" or "REAL" or "TEXT" or "BLOB" or "JSON"))
-                        throw new NotSupportedException("SQLite compatibility requires exact INTEGER/REAL/TEXT/BLOB/JSON declarations; native JSONB is not yet supported.");
-                    if (type is "INT" or "BIGINT" or "BOOLEAN")
-                        type = "INTEGER";
-                    if (type is "VARCHAR" or "STRING")
-                        type = "TEXT";
-                    if (type is "DOUBLE" or "FLOAT")
-                        type = "REAL";
-                    if (type is not ("INTEGER" or "REAL" or "TEXT" or "BLOB" or "JSON" or "JSONB"))
-                        throw Error($"Unsupported type {type}");
                     while (true)
                     {
                         if (Eat("PRIMARY"))
@@ -352,15 +344,7 @@ internal sealed partial class SqlParser
                             Need(")");
                         }
                         else if (Eat("DEFAULT"))
-                        {
-                            if (Eat("("))
-                            {
-                                defaultValue = Expression();
-                                Need(")");
-                            }
-                            else
-                                defaultValue = Expression(7);
-                        }
+                            defaultValue = ReadDefault();
                         else
                             break;
                     }
@@ -376,13 +360,29 @@ internal sealed partial class SqlParser
                 Need(")");
                 if (primary is not null)
                 {
-                    int at = columns.FindIndex(c => c.Name.Equals(primary, StringComparison.OrdinalIgnoreCase));
-                    if (at < 0)
-                        throw Error("Unknown primary key");
-                    columns[at] = columns[at] with
+                    if (columns.Any(c => c.Primary))
+                        throw Error("Multiple PRIMARY KEY declarations");
+                    foreach (string component in primary)
                     {
-                        Primary = true
-                    };
+                        int at = columns.FindIndex(c => c.Name.Equals(component, StringComparison.OrdinalIgnoreCase));
+                        if (at < 0)
+                            throw Error("Unknown primary key column " + component);
+                        columns[at] = primary.Length == 1 ? columns[at] with
+                        {
+                            Primary = true
+                        } : columns[at] with
+                        {
+                            NotNull = true
+                        };
+                    }
+                    if (primary.Length > 1)
+                    {
+                        if (_sqliteFile)
+                            throw new NotSupportedException("SQLite compatibility requires an INTEGER PRIMARY KEY. Use UNIQUE for additional key columns.");
+                        // 存储使用隐藏整数键，逻辑主键的列顺序由第一个唯一约束保存。
+                        uniques.Insert(0, primary);
+                        columns.Add(new("", "INTEGER", Primary: true, Hidden: true));
+                    }
                 }
 
                 if (columns.Count(c => c.Primary) != 1 || columns.Single(c => c.Primary).Type != "INTEGER")

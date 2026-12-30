@@ -46,6 +46,10 @@ static async Task CheckEf(string file, DatabaseEncryption encryption)
     Check(!await db.Database.CanConnectAsync() && !File.Exists(file + ".dbx"), "EF CanConnect before creation");
     Check(await db.Database.EnsureCreatedAsync() && !await db.Database.EnsureCreatedAsync(), "EF EnsureCreated");
     Check(await db.Database.CanConnectAsync(), "EF CanConnect with the correct key");
+    db.Add(new Membership { UserId = 1, RoleId = 2 });
+    await db.SaveChangesAsync();
+    db.ChangeTracker.Clear();
+    Check(await db.FindAsync<Membership>(1L, 2L) is not null, "EF composite key");
     var wrongKey = new DbContextOptionsBuilder<OrmContext>().UsePureDb(Connection(file), DatabaseEncryption.FromKey(new byte[32])).Options;
     await using (var wrong = new OrmContext(wrongKey))
         Check(!await wrong.Database.CanConnectAsync(), "EF CanConnect must validate the encryption key");
@@ -99,6 +103,10 @@ static async Task CheckFreeSql(string file, DatabaseEncryption encryption)
     using var db = new FreeSqlBuilder().UsePureDb(connectionString, encryption).UseGenerateCommandParameterWithLambda(true).Build();
     db.CodeFirst.SyncStructure<OrmRow>();
     db.CodeFirst.SyncStructure<OrmRow>();
+    db.CodeFirst.SyncStructure<Membership>();
+    db.CodeFirst.SyncStructure<Membership>();
+    await db.Insert(new Membership { UserId = 1, RoleId = 2 }).ExecuteAffrowsAsync();
+    Check(await db.Select<Membership>().Where(m => m.UserId == 1 && m.RoleId == 2).AnyAsync(), "FreeSql composite key");
     long id = await db.Insert(new OrmRow { Name = initialName, Payload = [1, 2, 3] }).ExecuteIdentityAsync();
     Check(id > 0, "FreeSql generated id");
     var row = (await db.Select<OrmRow>().Where(r => r.Id == id && r.Name == initialName).OrderBy(r => r.Id).Limit(1).ToListAsync()).Single();
@@ -127,6 +135,10 @@ static async Task CheckSqlSugar(string file, DatabaseEncryption encryption)
     using var db = new PureDbSugarClient(Connection(file), encryption);
     db.CodeFirst.InitTables<OrmRow>();
     db.CodeFirst.InitTables<OrmRow>();
+    db.CodeFirst.InitTables<Membership>();
+    db.CodeFirst.InitTables<Membership>();
+    await db.Insertable(new Membership { UserId = 1, RoleId = 2 }).ExecuteCommandAsync();
+    Check(await db.Queryable<Membership>().Where(m => m.UserId == 1 && m.RoleId == 2).AnyAsync(), "SqlSugar composite key");
     long id = await db.Insertable(new OrmRow { Name = initialName, Payload = [1, 2, 3] }).ExecuteReturnBigIdentityAsync();
     Check(id > 0, "SqlSugar generated id");
     var row = (await db.Queryable<OrmRow>().Where(r => r.Id == id && r.Name == initialName).OrderBy(r => r.Id).ToPageListAsync(1, 1)).Single();
@@ -293,6 +305,17 @@ sealed class OrmRow
     public byte[] Payload { get; set; } = [];
 }
 
+sealed class Membership
+{
+    [FreeSql.DataAnnotations.Column(IsPrimary = true)]
+    [SugarColumn(IsPrimaryKey = true)]
+    public long UserId { get; set; }
+
+    [FreeSql.DataAnnotations.Column(IsPrimary = true)]
+    [SugarColumn(IsPrimaryKey = true)]
+    public long RoleId { get; set; }
+}
+
 sealed class OrmContext(DbContextOptions<OrmContext> options) : DbContext(options)
 {
     public DbSet<OrmRow> Rows => Set<OrmRow>();
@@ -300,6 +323,7 @@ sealed class OrmContext(DbContextOptions<OrmContext> options) : DbContext(option
     protected override void OnModelCreating(ModelBuilder builder)
     {
         var entity = builder.Entity<OrmRow>();
+        builder.Entity<Membership>().HasKey(m => new { m.UserId, m.RoleId });
         entity.ToTable("items");
         entity.HasIndex(row => row.Name).IsUnique();
         entity.Property(row => row.Name).IsConcurrencyToken();

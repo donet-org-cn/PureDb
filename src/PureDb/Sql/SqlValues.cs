@@ -190,7 +190,7 @@ internal sealed class SqlBinding(SqlDatabase? owner = null, SqlSession? context 
         {
             if (parts.Length == 2 && !s.Alias.Equals(parts[0], StringComparison.OrdinalIgnoreCase))
                 continue;
-            int i = s.Table.Columns.FindIndex(c => c.Name.Equals(parts[^1], StringComparison.OrdinalIgnoreCase));
+            int i = s.Table.Columns.FindIndex(c => !(c.Hidden && c.Primary) && c.Name.Equals(parts[^1], StringComparison.OrdinalIgnoreCase));
             if (i < 0)
                 continue;
             if (found >= 0)

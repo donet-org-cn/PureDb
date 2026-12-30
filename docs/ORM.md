@@ -8,9 +8,10 @@
 | [PureDb.FreeSql](https://www.nuget.org/packages/PureDb.FreeSql/1.1.0) | FreeSql 3.5.312 | `FreeSqlBuilder.UsePureDb` |
 | [PureDb.SqlSugar](https://www.nuget.org/packages/PureDb.SqlSugar/1.1.0) | SqlSugarCoreNoDrive 5.1.4.222 | `PureDbSugarClient` |
 
-在应用项目中执行对应的一行。NuGet 会自动还原所需的 PureDb 核心和 ORM 依赖。
+在应用项目中选择对应的适配包，并直接引用 1.2.0 核心以启用复合主键和分页 JOIN 优化。NuGet 会还原各 ORM 依赖。
 
 ```bash
+dotnet add package PureDb --version 1.2.0
 dotnet add package PureDb.EntityFrameworkCore --version 1.1.0
 dotnet add package PureDb.FreeSql --version 1.1.0
 dotnet add package PureDb.SqlSugar --version 1.1.0
@@ -136,6 +137,6 @@ dotnet run --project tests/PureDb.OrmTests -c Release -- benchmark
 ## 配置和支持范围
 
 - 这三个入口使用原生文件格式。新文件名省略扩展名时自动补齐 `.dbx`。数据库加密可通过各入口的可选 `DatabaseEncryption` 参数设置，凭据和连接字符串分开传入。
-- 每张表需要一个 `INTEGER PRIMARY KEY`。生成的主键遵循 PureDb 的主键分配规则。FreeSql 和 SqlSugar 可通过 Code First 初始化普通实体和显式索引，也可核对已存在的列、类型、主键及模型声明的索引。
+- 单列 `INTEGER PRIMARY KEY` 可以自动生成。核心库 1.2.0 起支持复合主键，须显式给出各分量，不能同时使用自增列。EF Core 可用 `HasKey(m => new { m.UserId, m.RoleId })`，FreeSql 对两个属性分别标注 `[Column(IsPrimary = true)]`，SqlSugar 分别标注 `[SugarColumn(IsPrimaryKey = true)]`。FreeSql 和 SqlSugar 可通过 Code First 初始化普通实体和显式索引，也可核对已存在的列、类型、主键及模型声明的索引。
 - Code First 支持整数、布尔值、浮点数、文本、日期时间、GUID 和二进制等映射。使用数据库端默认值或 CHECK 约束的模型可通过 PureDb DDL 建表，然后直接使用实体 API。现有库自动迁移、DbFirst、分表、批量导入专用 API 和多租户超出本版的验证范围。
 - 复杂表达式由 ORM 生成 SQL，支持情况取决于 PureDb 的 SQL 方言。`1.1.0` 中原生读写命令可以返回行，`RETURNING` 支持列、字面量和参数。Native AOT 的验证范围为核心和 SQLite 文件兼容库。[SQL 支持清单](https://github.com/donet-org-cn/PureDb/blob/main/docs/SQL-SUPPORT.md) · [原生数据库加密](https://github.com/donet-org-cn/PureDb/blob/main/docs/ENCRYPTION.md)

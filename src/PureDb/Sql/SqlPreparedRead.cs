@@ -90,6 +90,8 @@ internal sealed partial class SqlSession
     internal SqlResult ReadPrimaryKey(string name, long id, string[] columns)
     {
         var table = Catalog.Table(name);
+        if (table.HasCompositePrimary)
+            throw new SqlException("ReadPrimaryKey requires a single INTEGER PRIMARY KEY. Query all composite key columns using SQL.");
         int count = columns.Length;
         if (count == 0)
             foreach (var column in table.Columns)

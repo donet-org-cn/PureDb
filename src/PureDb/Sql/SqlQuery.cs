@@ -457,7 +457,8 @@ internal sealed partial class SqlSession
         {
             var right = SourceTable(select.Joins[0].Source, parameters);
             if (owner.JoinPlan(select, first, right) is { Supported: true } joinPlan)
-                return QueryPrimaryJoin(joinPlan, first, right, parameters);
+                return joinPlan.Range is null ? QueryPrimaryJoin(joinPlan, first, right, parameters)
+                    : QueryRangeJoin(select, joinPlan, first, right, parameters);
         }
 
         if (select.Joins.Count == 0 && owner.ExpressionPlan(select, first) is { Supported: true } expressionPlan)
@@ -760,6 +761,8 @@ internal sealed record SqlPrimaryPlan(bool Supported, Expr? Key, int[] Columns, 
                     throw new SqlException("Unknown star qualifier");
                 for (int i = 0; i < table.Columns.Count; i++)
                 {
+                    if (table.Columns[i].Hidden)
+                        continue;
                     cols.Add(i);
                     names.Add(table.Columns[i].Name);
                 }

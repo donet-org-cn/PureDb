@@ -34,7 +34,7 @@ internal sealed class SqlWriteOutput((string Name, int Ordinal, object? Constant
     /// <param name="row">经过引擎类型规范化的行。</param>
     internal void Insert(SqlTable table, object?[] row)
     {
-        LastInsertId = (long)row[table.Primary]!;
+        LastInsertId = table.HasCompositePrimary ? null : (long)row[table.Primary]!;
         Add(row);
     }
 

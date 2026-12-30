@@ -4,6 +4,26 @@ using PureDb;
 if (args.Length > 0)
 {
     string mode = args[0], path = args[1];
+    if (mode == "cli-fixture")
+    {
+        await using var db = new SqlDatabase(path);
+        await db.ExecuteAsync("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT,n INTEGER,b BLOB);INSERT INTO users VALUES(1,'Ada,李',9223372036854775807,X'CAFE'),(2,NULL,1,NULL)");
+        Console.WriteLine("READY");
+        Console.Out.Flush();
+        Console.ReadLine();
+        return;
+    }
+    if (mode == "alter-kill")
+    {
+        var db = new SqlDatabase(path);
+        await db.ExecuteAsync("BEGIN; ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1");
+        if (args[2] == "commit")
+            await db.ExecuteAsync("COMMIT");
+        Console.WriteLine("READY");
+        Console.Out.Flush();
+        Process.GetCurrentProcess().Kill();
+        return;
+    }
     if (mode == "sql-worker")
     {
         int worker = int.Parse(args[2]);
@@ -79,6 +99,127 @@ async Task Reject(Func<Task> body)
 }
 
 string FileFor(string n) => Path.Combine(root, n + ".pdb");
+await Test("atomic native ADD COLUMN, defaults, cached bindings and rename", async () =>
+{
+    string path = FileFor("add-column");
+    await using (var db = new SqlDatabase(path))
+    {
+        await db.ExecuteAsync("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT NOT NULL);CREATE INDEX byname ON users(name);INSERT INTO users VALUES(1,'Ada')");
+        var select = db.PrepareQuery("SELECT * FROM users WHERE id=1");
+        Assert(select.Execute().Columns.Count == 2, "warm projection");
+        await Reject(() => db.ExecuteAsync("ALTER TABLE users ADD COLUMN bad INTEGER NOT NULL").AsTask());
+        await Reject(() => db.ExecuteAsync("ALTER TABLE users ADD COLUMN bad INTEGER DEFAULT 'x'").AsTask());
+        await Reject(() => db.ExecuteAsync("ALTER TABLE users ADD COLUMN bad INTEGER DEFAULT (1+1)").AsTask());
+        await db.ExecuteAsync("BEGIN; ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1");
+        Assert(select.Execute().Rows.Single().SequenceEqual([1L, "Ada", 1L]), "transactional default");
+        await db.ExecuteAsync("ROLLBACK");
+        Assert(select.Execute().Columns.Count == 2, "rollback restores projection");
+        await db.ExecuteAsync("ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1; ALTER TABLE users ADD note TEXT; INSERT INTO users(id,name) VALUES(2,'Bob')");
+        Assert(select.Execute().Rows.Single().SequenceEqual([1L, "Ada", 1L, null]), "committed default");
+        Assert((long)db.Query("SELECT enabled FROM users WHERE name='Bob'").Rows.Single()[0]! == 1, "insert and index");
+        await db.ExecuteAsync("ALTER TABLE users RENAME COLUMN name TO display_name");
+        await Reject(() => Task.FromResult(db.Query("SELECT enabled FROM users WHERE name='Bob'")));
+        await db.ExecuteAsync("ALTER TABLE users RENAME TO accounts");
+        await db.ExecuteAsync("CREATE TABLE log(id INTEGER PRIMARY KEY, account INTEGER REFERENCES accounts); INSERT INTO log VALUES(1,1); ALTER TABLE accounts ADD score INTEGER DEFAULT -7");
+        await Reject(() => db.ExecuteAsync("ALTER TABLE accounts RENAME TO renamed").AsTask());
+        await Reject(() => db.ExecuteAsync("DELETE FROM accounts WHERE id=1").AsTask());
+    }
+    await using var reopened = new SqlDatabase(path);
+    Assert(reopened.Query("SELECT * FROM accounts WHERE display_name='Ada'").Rows.Single().SequenceEqual([1L,"Ada",1L,null,-7L]), "reopen");
+    await reopened.ExecuteAsync("INSERT INTO accounts(display_name) VALUES('Cyd')");
+    Assert((long)reopened.Query("SELECT score FROM accounts WHERE id=3").Rows.Single()[0]! == -7, "persisted negative literal");
+});
+await Test("process termination around migration commit", async () =>
+{
+    foreach (string mode in new[] { "staged", "commit" })
+    {
+        string path = FileFor("alter-" + mode);
+        await using (var seed = new SqlDatabase(path))
+            await seed.ExecuteAsync("CREATE TABLE users(id INTEGER PRIMARY KEY,name TEXT);INSERT INTO users VALUES(1,'Ada')");
+        using var process = Start("alter-kill", path, mode);
+        string? ready = await process.StandardOutput.ReadLineAsync();
+        await process.WaitForExitAsync();
+        Assert(ready == "READY", "worker failed: " + await process.StandardError.ReadToEndAsync());
+        await using var reopened = new SqlDatabase(path);
+        var row = reopened.Query("SELECT * FROM users").Rows.Single();
+        Assert(mode == "commit" ? row.SequenceEqual([1L,"Ada",1L]) : row.SequenceEqual([1L,"Ada"]), "atomic schema + data");
+    }
+});
+await Test("logical composite keys, upsert, FK, backup and public metadata", async () =>
+{
+    string path = FileFor("junction"), copy = FileFor("junction-copy");
+    await using (var db = new SqlDatabase(path))
+    {
+        await db.ExecuteAsync("""
+            CREATE TABLE roles(user_id INTEGER,role_id INTEGER,PRIMARY KEY(role_id,user_id));
+            INSERT INTO roles VALUES(1,1),(1,2),(2,1);
+            """);
+        await Reject(() => db.ExecuteAsync("INSERT INTO roles VALUES(1,1)").AsTask());
+        await Reject(() => db.ExecuteAsync("INSERT INTO roles VALUES(1,NULL)").AsTask());
+        await Reject(() => db.ExecuteAsync("UPDATE roles SET role_id=1 WHERE user_id=1 AND role_id=2").AsTask());
+        await Reject(() => db.ExecuteAsync("DROP INDEX puredb_unique_1_0").AsTask());
+        await Reject(() => Task.FromResult(db.ReadPrimaryKey("roles", 1)));
+        Assert(await db.ExecuteAsync("INSERT INTO roles VALUES(1,2) ON CONFLICT(role_id,user_id) DO NOTHING") == 0, "upsert");
+        Assert(db.Query("SELECT * FROM roles WHERE role_id=2 AND user_id=1").Rows.Single().SequenceEqual([1L,2L]), "logical key");
+        Assert(db.Query("SELECT * FROM roles ORDER BY user_id DESC LIMIT 1").Rows.Single().SequenceEqual([2L,1L]), "logical ordering");
+        await db.ExecuteAsync("CREATE TABLE links(id INTEGER PRIMARY KEY,r INTEGER,u INTEGER,FOREIGN KEY(r,u) REFERENCES roles ON DELETE CASCADE);INSERT INTO links VALUES(1,2,1)");
+        await Reject(() => db.ExecuteAsync("INSERT INTO links VALUES(2,2,2)").AsTask());
+        await db.ExecuteAsync("ALTER TABLE roles ADD COLUMN note TEXT;INSERT INTO roles VALUES(4,9,'test')");
+        Assert(db.Query("SELECT * FROM roles WHERE user_id=4").Rows.Single().SequenceEqual([4L,9L,"test"]), "hidden column omitted");
+        db.Backup(copy);
+        await db.ExecuteAsync("DELETE FROM roles WHERE user_id=1 AND role_id=2");
+        Assert(db.Query("SELECT * FROM links").Rows.Count == 0, "cascade on composite key");
+        try { db.ExportSqlite(path + ".sqlite"); throw new Exception("export must reject hidden key"); }
+        catch (NotSupportedException) { }
+    }
+    foreach (string file in new[] { path, copy })
+    {
+        using var connection = new PureDb.AdoNet.PureDbConnection("Data Source=" + file);
+        connection.Open();
+        var schema = connection.GetSchema("Columns", [null,null,"roles"]);
+        Assert(schema.Rows.Count == 3 && (int)schema.Rows[0]["PRIMARY_KEY_ORDINAL"] == 2 &&
+            (int)schema.Rows[1]["PRIMARY_KEY_ORDINAL"] == 1 && (int)schema.Rows[2]["ORDINAL_POSITION"] == 3, "key order");
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT * FROM roles WHERE role_id=2 AND user_id=1";
+        using var reader = cmd.ExecuteReader();
+        Assert(reader.FieldCount == 3 && reader.Read() == (file == copy), "snapshot visibility");
+    }
+});
+await Test("ordered primary range join applies filters and pagination after matching", async () =>
+{
+    await using var db = new SqlDatabase(FileFor("ordered-join"));
+    await db.ExecuteAsync("""
+        CREATE TABLE users(id INTEGER PRIMARY KEY, active INTEGER, avatar BLOB);
+        CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER);
+        INSERT INTO users VALUES(1,1,X'42'),(2,0,NULL);
+        INSERT INTO orders VALUES(1,1),(2,1),(3,42),(4,2),(5,1),(6,NULL),(7,3),(8,1);
+        """);
+    const string page = "SELECT o.id AS k,u.avatar FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id<$p ORDER BY k DESC LIMIT $n OFFSET $s";
+    var p = new Dictionary<string, object?> { ["p"] = 8, ["n"] = 2, ["s"] = 1 };
+    var result = db.Query(page, p);
+    Assert(result.Plan.Contains("PrimaryKeyRangeSeek") && !result.Plan.Contains("Sort") &&
+        result.Rows.Select(r => (long)r[0]!).SequenceEqual([4L,2]), "skip after join");
+    p["p"] = 5.5;
+    p["s"] = 0;
+    Assert((long)db.Query(page,p).Rows[0][0]! == 5, "new fractional cursor");
+    p["p"] = long.MaxValue;
+    var filtered = db.Query(page.Replace("ORDER BY", "AND u.active=1 AND o.id>=2 ORDER BY"), p);
+    Assert(filtered.Rows.Select(r => (long)r[0]!).SequenceEqual([8L,5]), "right-side filter");
+    ((byte[])filtered.Rows[0][1]!)[0] = 0;
+    Assert(((byte[])filtered.Rows[1][1]!)[0] == 66, "blob ownership");
+    var outer = db.Query("SELECT o.id,u.id FROM orders o LEFT JOIN users u ON o.user_id=u.id WHERE o.id BETWEEN 3 AND 7 ORDER BY 1 LIMIT 4");
+    Assert(outer.Rows.Select(r => r[1]).SequenceEqual([null,2L,1L,null]), "left join, null keys, ascending");
+    Assert((long)db.Query("SELECT o.id FROM orders o JOIN users u ON o.user_id=u.id ORDER BY o.id DESC LIMIT 1").Rows[0][0]! == 8, "no cursor");
+    p["n"] = 0;
+    Assert(db.Query(page,p).Rows.Count == 0, "empty limit");
+    p["n"] = 2;
+    p["p"] = null;
+    Assert(db.Query(page,p).Rows.Count == 0, "null cursor");
+    p["p"] = 8;
+    await db.ExecuteAsync("BEGIN; INSERT INTO users VALUES(3,1,NULL)");
+    Assert((long)db.Query(page,p).Rows[0][0]! == 7, "read uncommitted local changes");
+    await db.ExecuteAsync("ROLLBACK");
+});
 await Test("SQL DDL, typed parameters, DML, aggregates, persistence", async () =>
 {
     string path = FileFor("sql");

@@ -80,6 +80,26 @@ await transaction.CommitAsync();
 
 批量写入应分成合理大小的事务（例如每笔 1000 行），复用命令和参数，尽量提供主键。原生 `SqlDatabase.ExecuteTransactionAsync` 仍可用于一次性提交命令集合。当前不提供 SqlBulkCopy 类；单笔事务受默认 64 MiB 日志帧限制。
 
+### 共享写入队列
+
+自 1.2.0 起，同一进程内向同一文件写入的调用方可以共享一个 `PureDbWriterQueue` 实例。为每个并发任务使用独立的已打开连接。进入队列后才建立事务，回调成功后自动提交。
+
+```csharp
+// 在应用启动时创建一次，传给所有写入任务。
+var writers = new PureDb.AdoNet.PureDbWriterQueue();
+
+await writers.ExecuteAsync(connection, async (tx, token) =>
+{
+    using var cmd = connection.CreateCommand();
+    cmd.Transaction = tx;
+    cmd.CommandText = "UPDATE users SET balance=balance+1 WHERE id=@id";
+    cmd.Parameters.AddWithValue("@id", 1L);
+    await cmd.ExecuteNonQueryAsync(token);
+}, cancellationToken);
+```
+
+等待可取消。回调内不要嵌套使用同一队列或手动结束事务。队列不会自动重放回调、I/O 失败或外部副作用。其他进程、普通事务和自动提交操作都能绕过队列，仍可能触发 `DBConcurrencyException`。如需重试，只在确认整笔事务未提交、业务可安全重放时设置有限次数和退避时间。
+
 ## 读取、DataTable 和 DataAdapter
 
 ```csharp

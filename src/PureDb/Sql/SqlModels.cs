@@ -89,6 +89,13 @@ internal sealed class SqlTable
     public List<Expr> Checks { get; set; } = [];
     /// <summary>整数主键列在行数组中的序号。</summary>
     public int Primary => Columns.FindIndex(c => c.Primary);
+    /// <summary>使用内部整数键时，第一项复合唯一索引按声明顺序保存对外主键。</summary>
+    internal bool HasCompositePrimary => Columns.Exists(static c => c.Hidden && c.Primary);
+    /// <summary>按声明顺序返回可见主键的列位置。</summary>
+    /// <returns>逻辑主键各列在行中的序号。</returns>
+    internal int[] PrimaryColumns() => HasCompositePrimary
+        ? Indexes[0].Expression!.Args.Select(e => Column((string)e.Value!)).ToArray()
+        : [Primary];
     /// <summary>是否存在主键之外的唯一约束或唯一索引。</summary>
     internal bool HasUniqueConstraints => Columns.Any(c => c.Unique && !c.Primary) || Indexes.Any(i => i.Unique);
 
@@ -97,7 +104,7 @@ internal sealed class SqlTable
     /// <returns>按方法规定计算的数量、位置、版本或比较结果。</returns>
     public int Column(string name)
     {
-        int i = Columns.FindIndex(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        int i = Columns.FindIndex(c => !(c.Hidden && c.Primary) && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         return i < 0 ? throw new SqlException($"Unknown column: {name}") : i;
     }
 }

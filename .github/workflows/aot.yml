@@ -34,6 +34,16 @@ jobs:
           python-version: '3.12'
       - run: python scripts/prepare-sqlite.py
       - run: python scripts/publish-deployment.py artifacts/aot-ci --rid ${{ matrix.rid }} --sqlite ${{ matrix.sqlite }} --validate-only
+      - name: Publish and exercise the standalone inspection CLI
+        run: |
+          dotnet build tests/PureDb.SqlTests -c Release
+          dotnet publish tools/PureDb.Cli -c Release -r ${{ matrix.rid }} --self-contained -p:PublishAot=true -o artifacts/cli
+          python scripts/package-cli.py ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.rid }}
+          path: artifacts/cli-dist/*
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

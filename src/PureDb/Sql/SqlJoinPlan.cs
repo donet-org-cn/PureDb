@@ -13,6 +13,12 @@ namespace PureDb;
 /// <param name="Descending">是否按降序输出。</param>
 internal sealed record SqlJoinPlan(bool Supported, Expr? Key, int LeftKey, int RightKey, bool LeftOuter, int[] Columns, string[] Names, Expr? Limit, Expr? Offset, bool Descending)
 {
+    /// <summary>按左表主键枚举的范围条件。其他条件在连接完成后求值。</summary>
+    internal Expr? Range
+    {
+        get; init;
+    }
+
     /// <summary>识别可由主键驱动的两表等值连接；不支持时返回禁用计划。</summary>
     /// <param name="select">当前已解析的 SELECT 查询结构。</param>
     /// <param name="left">当前操作的不可变表模式。</param>
@@ -28,8 +34,6 @@ internal sealed record SqlJoinPlan(bool Supported, Expr? Key, int LeftKey, int R
         binding.Add(left, select.From.Alias);
         binding.Add(right, join.Source.Alias);
         var key = SqlPrimaryPredicate.Key(select.Where, binding, left.Primary);
-        if (key is null)
-            return No();
         int width = left.Columns.Count, a = binding.Resolve((string)join.On.Args[0].Value!), b = binding.Resolve((string)join.On.Args[1].Value!);
         if (a >= width && b < width)
             (a, b) = (b, a);
@@ -37,6 +41,7 @@ internal sealed record SqlJoinPlan(bool Supported, Expr? Key, int LeftKey, int R
             return No();
         var columns = select.Columns.Select(p => binding.Resolve((string)p.Expr.Value!)).ToArray();
         var names = select.Columns.Select(p => p.Alias ?? ((string)p.Expr.Value!).Split('.')[^1]).ToArray();
+        Expr? range = null;
         if (select.Order.Count == 1)
         {
             var order = select.Order[0].Expr;
@@ -51,17 +56,110 @@ internal sealed record SqlJoinPlan(bool Supported, Expr? Key, int LeftKey, int R
             }
             else
                 return No();
-            if (ordinal != width + right.Primary)
+            if (key is null && ordinal == left.Primary && b - width == right.Primary &&
+                left.Id > 0 && right.Id > 0 && select.Limit is not null)
+            {
+                // 只让单值主键查找驱动分页。多对多、右表排序等仍使用通用路径。
+                range = FindRange(select.Where);
+                if (select.Where is null)
+                    range = new(">=", Items: [new("column", left.Columns[left.Primary].Name), Expr.Literal(0L)]);
+            }
+            else if (ordinal != width + right.Primary)
                 return No();
         }
 
-        return new(true, key, a, b - width, join.Kind == "LEFT", columns, names, select.Limit, select.Offset, select.Order.Count == 1 && select.Order[0].Descending);
+        if (key is null && range is null)
+            return No();
+        return new(true, key, a, b - width, join.Kind == "LEFT", columns, names, select.Limit, select.Offset, select.Order.Count == 1 && select.Order[0].Descending)
+        {
+            Range = range
+        };
+
+        Expr? FindRange(Expr? term)
+        {
+            if (term?.Op == "AND")
+                return FindRange(term.Args[0]) ?? FindRange(term.Args[1]);
+            if (term?.Op is not ("<" or "<=" or ">" or ">=" or "BETWEEN") ||
+                term.Args[0].Op != "column" || term.Args[1].Op is not ("literal" or "parameter") ||
+                term.Op == "BETWEEN" && term.Args[2].Op is not ("literal" or "parameter"))
+                return null;
+            return binding.Resolve((string)term.Args[0].Value!) == left.Primary ? term : null;
+        }
     }
 }
 
 /// <remarks>本部分执行由主键定位驱动的两表等值连接和结果投影。</remarks>
 internal sealed partial class SqlSession
 {
+    /// <summary>按主键范围逐行定位右表，在外连接补空和剩余过滤之后才计入分页。</summary>
+    /// <param name="select">原始查询及完整过滤条件。</param>
+    /// <param name="plan">已绑定的连接计划。</param>
+    /// <param name="left">范围扫描表。</param>
+    /// <param name="right">主键查找表。</param>
+    /// <param name="parameters">本次执行的参数。</param>
+    /// <returns>有序结果，无法使用原生范围时交由通用执行器处理。</returns>
+    private SqlResult QueryRangeJoin(Select select, SqlJoinPlan plan, SqlTable left, SqlTable right, IReadOnlyDictionary<string, object?> parameters)
+    {
+        var range = plan.Range!;
+        object? low = SqlRangePlan.Value(range.Args[1], parameters);
+        object? high = range.Op == "BETWEEN" ? SqlRangePlan.Value(range.Args[2], parameters) : null;
+        if (!snapshot.HasPersistentIndexes || HasMutations || low is not (long or double) || range.Op == "BETWEEN" && high is not (long or double))
+            return QueryGeneral(select, left, parameters);
+
+        Func<object?[], object?>? filter = null;
+        if (select.Where is { } where && !ReferenceEquals(where, range))
+        {
+            var binding = new SqlBinding(owner, this);
+            binding.Add(left, select.From.Alias);
+            binding.Add(right, select.Joins[0].Source.Alias);
+            filter = binding.Bind(where, parameters);
+        }
+        int skip = SqlRangePlan.Count(plan.Offset, parameters, 0), take = SqlRangePlan.Count(plan.Limit, parameters, int.MaxValue);
+        const string description = "PrimaryKeyRangeSeek -> PrimaryKeyIndexJoin -> Limit";
+        if (take == 0)
+            return new(plan.Names, [], description);
+
+        int width = left.Columns.Count;
+        var rows = new List<object?[]>(Math.Min(take, 256));
+        // 相邻记录常指向同一行。仅在当前快照内复用上次命中或未命中的查找。
+        long previous = -1;
+        object?[]? cached = null;
+        object?[]? empty = null;
+        foreach (var first in PrimaryRangeRows(left, range.Op, low, high, plan.Descending, select.Where, select.From.Alias, parameters))
+        {
+            object?[]? second = null;
+            if (SqlPrimaryPredicate.TryId(first[plan.LeftKey], out long id))
+            {
+                if (previous != id)
+                {
+                    previous = id;
+                    cached = Row(right, id);
+                }
+                second = cached;
+            }
+            if (second is null && !plan.LeftOuter)
+                continue;
+            if (filter is not null && SqlValueComparer.Truth(filter(Combine(first, second ?? (empty ??= new object?[right.Columns.Count])))) != true)
+                continue;
+            if (skip > 0)
+            {
+                skip--;
+                continue;
+            }
+            var row = new object?[plan.Columns.Length];
+            for (int i = 0; i < row.Length; i++)
+            {
+                int column = plan.Columns[i];
+                var value = column < width ? first[column] : second?[column - width];
+                row[i] = value is byte[] blob ? blob.ToArray() : SqlJsonFunctions.Unwrap(value);
+            }
+            rows.Add(row);
+            if (rows.Count == take)
+                break;
+        }
+        return new(plan.Names, rows, description);
+    }
+
     /// <summary>从主键驱动记录开始执行两表等值连接，保留所需外连接语义。</summary>
     /// <param name="plan">专用查询计划，或候选行选择返回的计划说明。</param>
     /// <param name="left">当前操作的不可变表模式。</param>

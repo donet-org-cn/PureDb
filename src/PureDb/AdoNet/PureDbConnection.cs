@@ -251,6 +251,7 @@ public partial class PureDbConnection : DbConnection
             table.Columns.Add("ORDINAL_POSITION", typeof(int));
             table.Columns.Add("DATA_TYPE", typeof(string));
             table.Columns.Add("IS_NULLABLE", typeof(bool));
+            table.Columns.Add("PRIMARY_KEY_ORDINAL", typeof(int));
         }
         else
             table.Columns.Add("TABLE_TYPE", typeof(string));
@@ -265,12 +266,19 @@ public partial class PureDbConnection : DbConnection
                     table.Rows.Add(Database, "", schema.Name, "TABLE");
             }
             else
+            {
+                int[] key = schema.PrimaryColumns();
+                int visible = 0;
                 for (int i = 0; i < schema.Columns.Count; i++)
                 {
                     var c = schema.Columns[i];
+                    if (c.Hidden)
+                        continue;
+                    visible++;
                     if (Match(3, c.Name))
-                        table.Rows.Add(Database, "", schema.Name, c.Name, i + 1, c.Type, !c.NotNull && !c.Primary);
+                        table.Rows.Add(Database, "", schema.Name, c.Name, visible, c.Type, !c.NotNull && !c.Primary, Array.IndexOf(key, i) + 1);
                 }
+            }
         }
 
         return table;

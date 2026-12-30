@@ -30,6 +30,8 @@ jobs:
       - run: dotnet format whitespace src/PureDb.SqliteCompatibility/PureDb.SqliteCompatibility.csproj --no-restore --verify-no-changes
       - run: python scripts/prepare-sqlite.py
       - run: python scripts/test.py
+      - name: Check paginated primary-key joins on 100k orders
+        run: dotnet run --project tests/PureDb.AdoNetTests -c Release --no-build -- --join-benchmark
       - run: python scripts/test-io-limits.py
       - run: python scripts/verify-public.py
       - run: python scripts/verify-candidate.py

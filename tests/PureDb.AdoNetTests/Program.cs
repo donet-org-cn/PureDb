@@ -5,6 +5,11 @@ using PureDb.AdoNet;
 
 string folder = Path.GetFullPath(Path.Combine("artifacts", "ado-tests", Guid.NewGuid().ToString("N")));
 Directory.CreateDirectory(folder);
+if (args is ["--join-benchmark"])
+{
+    JoinBenchmark.Run(folder);
+    return;
+}
 string connectionString = new DbConnectionStringBuilder
 {
     ["Data Source"] = Path.Combine(folder, "ado.pdb"),
@@ -40,6 +45,61 @@ async Task Test(string name, Func<Task> run)
 }
 
 await using var connection = new PureDbConnection(connectionString);
+await Test("shared writer admission, cancellation, rollback and no callback replay", async () =>
+{
+    string shared = $"Data Source={Path.Combine(folder, "queued.dbx")};Access=Shared;Durability=Full";
+    using var first = new PureDbConnection(shared);
+    first.Open();
+    using var setup = first.CreateCommand();
+    setup.CommandText = "CREATE TABLE balances(id INTEGER PRIMARY KEY, n INTEGER);INSERT INTO balances VALUES(1,0),(2,0)";
+    setup.ExecuteNonQuery();
+    var queue = new PureDbWriterQueue();
+    int calls = 0;
+    var start = System.Diagnostics.Stopwatch.StartNew();
+    await Task.WhenAll(Enumerable.Range(0, 8).Select(async worker =>
+    {
+        using var db = new PureDbConnection(shared);
+        db.Open();
+        for (int i = 0; i < 40; i++)
+            await queue.ExecuteAsync(db, async (tx, token) =>
+            {
+                Interlocked.Increment(ref calls);
+                using var cmd = db.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = $"UPDATE balances SET n=n+1 WHERE id={1 + worker % 2}";
+                await Task.Yield();
+                Assert(await cmd.ExecuteNonQueryAsync(token) == 1, "update via queue");
+            });
+    }));
+    Console.WriteLine($"Queued writes: 320 commits, {calls} callbacks in {start.ElapsedMilliseconds} ms");
+    Assert(calls == 320, "no replay");
+    var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var pending = queue.ExecuteAsync(first, (_, _) => { entered.SetResult(); return release.Task; });
+    await entered.Task;
+    using var cancellation = new CancellationTokenSource();
+    var waiting = queue.ExecuteAsync(first, (_, _) => throw new Exception("cancelled callback ran"), cancellation.Token);
+    cancellation.Cancel();
+    release.SetResult();
+    await pending;
+    await Reject<OperationCanceledException>(() => waiting);
+    await Reject<IOException>(() => queue.ExecuteAsync(first, (tx, _) =>
+    {
+        calls++;
+        using var cmd = first.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE balances SET n=0";
+        cmd.ExecuteNonQuery();
+        throw new IOException("do not replay");
+    }));
+    await Reject<InvalidOperationException>(() => queue.ExecuteAsync(first, (_, _) =>
+        queue.ExecuteAsync(first, (_, _) => Task.CompletedTask)));
+    await queue.ExecuteAsync(first, (_, _) => Task.CompletedTask);
+    first.Close();
+    first.Open();
+    Assert(calls == 321 && (long)first.ReadPrimaryKey("balances", 1, "n").Rows[0][0]! == 160 &&
+        (long)first.ReadPrimaryKey("balances", 2, "n").Rows[0][0]! == 160, "durable balances after failure");
+});
 await Test("factory, connection lifecycle, prepared typed and positional parameters", async () =>
 {
     DbProviderFactories.RegisterFactory("PureDb", PureDbProviderFactory.Instance);

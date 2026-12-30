@@ -3,6 +3,11 @@ on:
   push:
     tags: ['v[0-9]*']
   workflow_dispatch:
+    inputs:
+      include_orm:
+        description: Push the three ORM adapters too (requires package-scoped permission)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -66,6 +71,18 @@ jobs:
       - run: python scripts/verify-packages.py --include-orm
       - run: python scripts/package-smoke.py --include-orm
       - run: python scripts/package-aot-smoke.py --rid linux-x64
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: artifacts/cli-dist
+      - name: Verify release assets
+        shell: bash
+        run: |
+          test -s artifacts/cli-dist/puredb-win-x64.zip
+          test -s artifacts/cli-dist/puredb-linux-x64.tar.gz
+          test -s artifacts/cli-dist/puredb-linux-arm64.tar.gz
+          python -c "from pathlib import Path; Path('artifacts/release-notes.md').write_text(Path('CHANGELOG.md').read_text(encoding='utf-8').split('\\n## ', 2)[1], encoding='utf-8')"
       - uses: actions/upload-artifact@v4
         with:
           name: release-packages
@@ -73,10 +90,17 @@ jobs:
       - name: Publish NuGet packages
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          INCLUDE_ORM: ${{ inputs.include_orm || vars.NUGET_PUBLISH_ORM == 'true' }}
         shell: bash
         run: |
           version=${GITHUB_REF_NAME#v}
-          for package in PureDb PureDb.SqliteCompatibility PureDb.EntityFrameworkCore PureDb.FreeSql PureDb.SqlSugar; do
+          packages=(PureDb PureDb.SqliteCompatibility)
+          if [[ "$INCLUDE_ORM" == "true" ]]; then
+            packages+=(PureDb.EntityFrameworkCore PureDb.FreeSql PureDb.SqlSugar)
+          else
+            echo "NuGet scope: core and SQLite compatibility. All verified packages are attached to the release."
+          fi
+          for package in "${packages[@]}"; do
             dotnet nuget push "artifacts/packages/$package.$version.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate || exit $?
           done
       - name: Create GitHub release
@@ -85,9 +109,9 @@ jobs:
         shell: bash
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" artifacts/packages/*.nupkg --clobber
+            gh release upload "$GITHUB_REF_NAME" artifacts/packages/*.nupkg artifacts/cli-dist/* --clobber
           else
             options=()
             if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); else options+=(--latest); fi
-            gh release create "$GITHUB_REF_NAME" artifacts/packages/*.nupkg --verify-tag "${options[@]}" --title "PureDb $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+            gh release create "$GITHUB_REF_NAME" artifacts/packages/*.nupkg artifacts/cli-dist/* --verify-tag "${options[@]}" --title "PureDb $GITHUB_REF_NAME" --notes-file artifacts/release-notes.md
           fi

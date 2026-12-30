@@ -1,5 +1,15 @@
 # PureDb 变更记录
 
+## 1.2.0
+
+- [#1](https://github.com/donet-org-cn/PureDb/issues/1) 优化原生主键范围分页 JOIN，在连接和过滤后应用 OFFSET 与 LIMIT。Windows x64 十万行样例的中位耗时从 60.7837 ms 降到 0.0377 ms。自动主键分配也可从主索引尾部读取最大可见值。
+- [#2](https://github.com/donet-org-cn/PureDb/issues/2) 新增进程内 `PureDbWriterQueue`，支持等待取消，保留事务版本验证，不重放应用回调。
+- [#3](https://github.com/donet-org-cn/PureDb/issues/3) 原生 `ALTER TABLE` 支持加列和受限的表、列重命名。加列会重写整表，受单笔事务大小限制。
+- [#4](https://github.com/donet-org-cn/PureDb/issues/4) 原生表支持复合主键、完整键 UPSERT、外键和 ORM 映射。使用这种表时请先升级所有客户端。SQLite 文件仍需单列整数主键。
+- [#5](https://github.com/donet-org-cn/PureDb/issues/5) 提供 Windows x64、Linux x64 和 Linux ARM64 的独立 NativeAOT 工具，只读检查离线、未加密的原生 SQL 文件。[命令行用法](https://github.com/donet-org-cn/PureDb/blob/v1.2.0/docs/CLI.md)
+
+安装 `PureDb 1.2.0` 即可使用新内核。已有 1.1.0 ORM 适配包的项目请直接引用这一核心版本。GitHub 附件包含同版适配包、兼容包和独立命令行程序。
+
 ## 1.1.0
 
 - 增加独立的 EF Core 10、FreeSql 和 SqlSugar 集成包。使用各 ORM 的实体 API 操作原生 `.dbx`，可选文件加密，并支持常用查询、读写和事务。

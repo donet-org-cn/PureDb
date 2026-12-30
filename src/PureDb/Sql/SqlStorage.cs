@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("PureDb.SqlSugar")]
 [assembly: InternalsVisibleTo("PureDb.CompatibilityTests")]
 [assembly: InternalsVisibleTo("PureDb.StorageTests")]
+[assembly: InternalsVisibleTo("PureDb.Cli")]
 namespace PureDb;
 
 /// <summary>SQL 层与可替换存储后端之间的内部协议；变换必须在受保护快照上原子提交。</summary>
